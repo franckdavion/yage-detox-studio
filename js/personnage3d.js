@@ -166,13 +166,20 @@ export function creerPersonnage3d(el, posture, profils, { decor = "", interactif
     });
   }
 
-  if (coach) boite.classList.add("pret");
+  const anticiper = () => {
+    if (fixe) return;
+    const par = (a, b, via) => (via ? [[a, via], [via, b]] : [[a, b]]);
+    coach.preparerGestes([...(!expire ? par(depart, fin, viaEntree) : parExpire ? [] : par(depart, fin, viaEntree)),
+      ...(expire && (parExpire || plan.direct) ? par(depart, expire, viaDirect) : []), ...(expire ? par(expire, fin, viaSouffle) : [[fin, profonde]])]);
+  };
+  if (coach) { boite.classList.add("pret"); anticiper(); }
   else {
     chargerCoach(avatar).then((c) => {
       coach = prets[avatar] = c;
       if (!boite.isConnected) return;
       if (fixe) surveiller(); else dessiner();
       boite.classList.add("pret");
+      anticiper();
     }).catch(() => { if (boite.isConnected) echec(dernier); });
   }
   return { render, el: toile };

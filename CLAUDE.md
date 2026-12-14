@@ -104,6 +104,9 @@ defineEtirement({
   ni jouer un autre son pendant la voix (cloche, lecteur audio) : il peut la couper. La première phrase part pendant le toucher, sans délai.
   Panne sur un appareil : « Copier le journal de la voix » dans Profil.
 - Voix : `js/tts.js` reconnaît le genre des voix par leur prénom (`FEMININES`, `MASCULINES`) ; « Automatique » suit le coach affiché.
+- Contacts : `js/contact3d.js` mesure l'épaisseur des membres et du buste ; `degagement()` (`js/coach3d.js`) écarte les bras qui entreraient dans le corps, une fois par geste.
+  Les jambes, elles, ne sont pas corrigées : un croisement de jambes se règle par `PASSAGES`. Après toute nouvelle pose : `bilan({ seuil: 3, av: ["femme", "homme"] })`
+  (`.claude/bilan.js`) ; restent normaux les pieds joints du papillon, les mains qui tiennent un pied et les bras du bébé heureux contre ses tibias.
 - Outils de contrôle non publiés : `.claude/coach.js` (planches de poses, muscles, test de la caméra) et `.claude/controle.js` (sauts, membres sous le tapis).
 
 ## Muscles, séances sur mesure, caméra

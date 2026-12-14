@@ -3,6 +3,7 @@
 // Un seul moteur WebGL sert toutes les vignettes : chaque personnage recopie l'image dans son propre <canvas>.
 import { pose3d } from "./poses3d.js";
 import { preparerMuscles } from "./muscles3d.js";
+import { preparerContacts, enfoncements, degager } from "./contact3d.js";
 
 const CM = 0.0101;                       // unité des poses → mètres
 const CENTRE = 160;                      // milieu du repère des poses
@@ -48,6 +49,7 @@ const OS = {
 
 const BOUTS = ["hand_r", "hand_l", "foot_r", "foot_l", "lowerarm_r", "lowerarm_l", "calf_r", "calf_l", "ball_r", "ball_l", "thigh_r", "thigh_l", "upperarm_r", "upperarm_l"];
 // Épaisseur du corps à ces endroits : hauteur minimale de l'os au-dessus du tapis
+const PAS_GESTE = 32; // instants calculés par geste
 const APPUIS = [["pelvis", 0.09], ["spine_02", 0.09], ["neck_01", 0.07], ["head", 0.08], ["upperarm_r", 0.05], ["upperarm_l", 0.05]];
 
 class Coach {
@@ -58,6 +60,7 @@ class Coach {
     this.scene.add(racine);
     this.os = {};
     this.cles = new WeakMap();
+    this.gestes = new WeakMap();
     this.visages = [];
     racine.traverse((n) => {
       if (n.isBone) this.os[n.name] = n;
@@ -91,6 +94,7 @@ class Coach {
     this.bassinLocal = this.os.pelvis.parent;
     this.preparerYeux();
     preparerMuscles(this, T);
+    preparerContacts(this, T);
     this.decor();
   }
 
@@ -439,6 +443,9 @@ class Coach {
     return k;
   }
 
+  // Pour les outils de contrôle : bras qui entrent dans le corps
+  enfoncements(seuil) { return enfoncements(T, this, seuil); }
+
   // Hauteur du point le plus bas du corps (un sommet sur trois suffit)
   plusBas() {
     this.racine.updateMatrixWorld(true);
@@ -461,7 +468,8 @@ class Coach {
   }
 
   // Passage d'une pose clé à l'autre (t de 0 à 1). Les mains et les pieds posés restent posés.
-  bouger({ a, b = a, t = 0 }, { souffle = 0.5, regard = 0, cible = null } = {}) {
+  bouger({ a, b = a, t = 0 }, { souffle = 0.5, regard = 0, cible = null, brut = false } = {}) {
+    if (!brut && a !== b && (t <= 0 || t >= 1)) { a = b = t <= 0 ? a : b; t = 0; }
     const ka = this.cle(a), kb = this.cle(b), bas = this.os.pelvis, X = new T.Vector3(1, 0, 0);
     for (const n in this.os) this.os[n].quaternion.slerpQuaternions(ka.q[n], kb.q[n], t);
     const P = ka.p.clone().lerp(kb.p, t);
@@ -486,6 +494,7 @@ class Coach {
     for (const c of /_l$/.test((ka.tenu.r || kb.tenu.r)?.os) && !/calf|thigh|foot/.test((ka.tenu.r || kb.tenu.r).os) ? ["l", "r"] : ["r", "l"]) {
       this.membre(["upperarm_", "lowerarm_", "hand_"], c, ka, kb, t, this.long.bras, this.long.avant, 0.032, 0.04);
     }
+    if (!brut) this.degagement(a, b, t);
 
     if (regard > 0.01 && cible) {
       const tete = this.os.head, face = () => new T.Vector3(0, 0, 1).applyQuaternion(tete.getWorldQuaternion(new T.Quaternion()).multiply(this.repos.head.q.clone().invert()));
@@ -496,6 +505,84 @@ class Coach {
         if (angle > 0.02) this.viser(nom, f, f.clone().lerp(vers, k));
       }
     }
+  }
+
+  // Main qui ne doit pas glisser : elle tient la tête, le buste ou l'autre main, ou les deux mains se touchent
+  fixe(k, c) {
+    k.fixe ||= {};
+    return (k.fixe[c] ??= /hand|lowerarm|head|spine|pelvis|foot|ball/.test(k.tenu[c]?.os || "") || k.bout.hand_r.distanceTo(k.bout.hand_l) < 0.13 ? 1 : 0);
+  }
+  // Calcule d'avance les gestes d'un exercice, un par un, pour que le premier mouvement ne saccade pas
+  preparerGestes(gestes) {
+    const suite = gestes.filter(([a, b]) => a !== b && !this.gestes.get(a)?.get(b));
+    const suivant = () => {
+      const [a, b] = suite.shift() || [];
+      if (!a) return;
+      if (!this.gestes.get(a)?.get(b)) this.bouger({ a, b, t: 0.5 });
+      setTimeout(suivant, 60);
+    };
+    setTimeout(suivant, 60);
+  }
+  // Écart à appliquer aux bras pour qu'ils ne traversent rien : calculé une fois par geste, puis lissé (aucun à-coup) et relu à chaque image
+  degagement(a, b, t) {
+    const n = a === b ? 0 : PAS_GESTE, noms = ["upperarm_r", "lowerarm_r", "hand_r", "upperarm_l", "lowerarm_l", "hand_l"];
+    if (!this.gestes.has(a)) this.gestes.set(a, new WeakMap());
+    let g = this.gestes.get(a).get(b);
+    if (!g) {
+      const garde = Object.fromEntries(Object.entries(this.os).map(([k, o]) => [k, o.quaternion.clone()])), P = this.os.pelvis.position.clone(), ka = this.cle(a), kb = this.cle(b);
+      // Trois passes : dégager les bras, lisser le mouvement, puis dégager de nouveau ce que le lissage a ramené dans le corps
+      const base = [], bout = (x) => { if (!this.gestes.get(x)?.get(x)) this.bouger({ a: x }); return this.gestes.get(x).get(x)[0]; };
+      const ga = n && bout(a), gb = n && bout(b); // les deux bouts du geste sont exactement les poses tenues
+      let touche = false;
+      for (const large of n ? [5, 3, 2] : [0, 0, 0]) {
+        const brute = [];
+        for (let i = 0; i <= n; i++) {
+          const u = n ? i / n : 0;
+          if (!base[i]) {
+            this.bouger({ a, b, t: u }, { brut: true });
+            base[i] = { P: this.os.pelvis.position.clone(), q: Object.values(this.os).map((o) => o.quaternion.clone()), inv: noms.map((k) => this.os[k].quaternion.clone().invert()) };
+          } else {
+            this.os.pelvis.position.copy(base[i].P);
+            Object.values(this.os).forEach((o, j) => o.quaternion.copy(base[i].q[j]));
+            noms.forEach((k, j) => this.os[k].quaternion.multiply(g[i][j]));
+            this.racine.updateMatrixWorld(true);
+          }
+          for (const c of ["r", "l"]) touche = this.ecarter(c, this.fixe(ka, c) * (1 - u) + this.fixe(kb, c) * u) || touche;
+          brute.push(noms.map((k, j) => base[i].inv[j].clone().multiply(this.os[k].quaternion)));
+        }
+        if (n) { brute[0] = ga; brute[n] = gb; }
+        // Moyenne glissante, plus étroite vers les deux bouts : les poses de départ et d'arrivée restent exactes
+        g = brute.map((_, i) => noms.map((_, j) => {
+          const q = new T.Quaternion(0, 0, 0, 0), l = Math.min(large, i, n - i);
+          for (let d = -l; d <= l; d++) { const v = brute[i + d][j], p = (l + 1 - Math.abs(d)) * (v.dot(brute[i][j]) < 0 ? -1 : 1); q.x += v.x * p; q.y += v.y * p; q.z += v.z * p; q.w += v.w * p; }
+          return q.normalize();
+        }));
+        if (!touche) break;
+      }
+      this.gestes.get(a).set(b, g);
+      for (const k in garde) this.os[k].quaternion.copy(garde[k]);
+      this.os.pelvis.position.copy(P);
+      this.racine.updateMatrixWorld(true);
+    }
+    const x = t * n, i = Math.min(Math.max(0, n - 1), Math.floor(x));
+    noms.forEach((k, j) => { const q = g[i][j].clone(); if (n) q.slerp(g[i + 1][j], x - i); this.os[k].quaternion.multiply(q); });
+    this.os.upperarm_r.updateMatrixWorld(true);
+    this.os.upperarm_l.updateMatrixWorld(true);
+  }
+  // Le bras ne traverse ni les jambes ni le buste : il glisse à leur surface
+  ecarter(c, tenue) {
+    const W = this.ou("hand_" + c), sol = 1 - Math.min(1, Math.max(0, (W.y - 0.06) / 0.05));
+    const dehors = this.ou("upperarm_" + c).sub(this.ou("upperarm_" + (c === "r" ? "l" : "r"))).normalize();
+    const g = degager(T, this, c, { l1: this.long.bras, l2: this.long.avant, tenue: Math.max(tenue, sol), dehors });
+    if (!g) return false;
+    const main = this.os["hand_" + c].getWorldQuaternion(new T.Quaternion()).premultiply(g.pivot), A = this.ou("upperarm_" + c);
+    this.viser("upperarm_" + c, g.E0.clone().sub(A), g.E.clone().sub(A));
+    const M = this.ou("lowerarm_" + c);
+    this.viser("lowerarm_" + c, this.ou("hand_" + c).sub(M), g.W.clone().sub(M));
+    const o = this.os["hand_" + c];
+    o.quaternion.copy(o.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(main));
+    o.updateMatrixWorld(true);
+    return true;
   }
 
   // Hauteur d'un os dans une pose clé : certaines poses descendent volontairement plus bas que la moyenne

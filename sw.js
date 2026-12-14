@@ -1,6 +1,6 @@
 // Service worker : permet d'ouvrir l'app et de pratiquer hors connexion.
 // Pense à changer VERSION à chaque mise à jour des fichiers pour rafraîchir le cache.
-const VERSION = "yds-v35";
+const VERSION = "yds-v36";
 const CAMERA = "yds-camera-1"; // à changer seulement si le moteur de la caméra est mis à jour
 const VOIX = "yds-voix-2"; // à changer seulement quand les voix sont réenregistrées
 const FILES = [
@@ -18,6 +18,7 @@ const FILES = [
   "js/animation.js",
   "js/corps.js",
   "js/coach3d.js",
+  "js/contact3d.js",
   "js/personnage3d.js",
   "js/poses3d.js",
   "js/vendor/three.module.min.js",
