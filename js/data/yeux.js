@@ -209,7 +209,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-pres-loin",
-    guide: { tours: 2, toujours: true, reperes: [[0, "Inspire, le doigt approche.", "Inspire"], [0.5, "Expire, le doigt s'éloigne.", "Expire"]] },
+    guide: { tours: 2, reperes: [[0, "Inspire, le doigt approche.", "Inspire"], [0.5, "Expire, le doigt s'éloigne.", "Expire"]] },
     sanskrit: "Mise au point",
     nom: "De près, de loin",
     famille: "Accommodation, index",

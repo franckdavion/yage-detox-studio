@@ -92,8 +92,11 @@ defineEtirement({
   `croises(...)` et `ensemble(...)` (`js/poses3d.js`) : doigts croisés ou mains jointes, la gauche suit la droite. Dans `PASSAGES`, `tient: null` libère les mains.
 - Yoga des yeux : `js/regard3d.js` montre le visage du coach en gros plan (regard, paupières séparées, tête, mains, bougie, stylos) à partir des motifs de `js/eyes.js`,
   dont le dessin ne sert plus que de secours. Contrôle : `yeux([["yeux-palming", "tenue", 1000]])` dans `.claude/coach.js`. Il agit en miroir : « à droite » = droite de l'écran.
-- Voix et gestes : la voix mène. `js/gestes.js` (`PLANS`, droite/gauche échangées au deuxième côté), `derouler()` (installation, sortie), `annoncer()` et `allure()` (tenue)
-  dans `js/player.js` ; yeux : `guide`, `reperesVoix`, `debutVoix` dans `js/data/yeux.js`. Après tout changement : `voix(null)` dans `.claude/voix.js` (aucun « COUPE » ni « INCOMPLET »).
+- Voix et gestes : la voix mène (`js/player.js`). Installation et sortie : `lirePhrase()` dit une phrase à la fois et attend la fin du geste (`js/gestes.js`, `PLANS`, droite/gauche
+  échangées au deuxième côté). Tenue : **chaque « Inspire », « Expire » ou direction du regard affiché est prononcé** (`annoncer()`) ; un conseil suit « Expire. » (file `attentes`,
+  longs textes découpés par `morceaux()`), et `allure()` étire ce souffle jusqu'à la fin de la phrase. Le texte affiché est toujours celui qu'on entend.
+  Yeux : `guide`, `reperesVoix`, `debutVoix` dans `js/data/yeux.js`. Après tout changement : `voix(null)` dans `.claude/voix.js` (aucun COUPE, INCOMPLET, TEXTE, MUET ;
+  recharger la page entre deux passages) et les réglages de `.claude/variantes.js`.
 - Voix enregistrées : `js/voix.js` lit `assets/voix/<femme|homme>/<posture>.voix` (une phrase = son texte exact), dans un seul lecteur audio débloqué par le toucher.
   **Tout texte lu nouveau ou modifié doit être réenregistré** (marche à suivre : `.claude/voix/LISEZMOI.md`, puis changer `VOIX` dans `sw.js`) ; sinon la voix de l'appareil
   prend le relais pour cette phrase. Une phrase fixe ajoutée dans `js/player.js` va aussi dans `commun` (`.claude/phrases.mjs`). Licences : `assets/voix/LICENCE.txt`, à conserver.

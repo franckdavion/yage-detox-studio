@@ -250,6 +250,9 @@ export function resumeSpeaking() {
 export const isSpeaking = () => !!courante || file.length > 0;
 // Temps de parole restant pour la phrase en cours (ms)
 export function resteParole() {
-  if (courante?.u?.audio && courante.debut) return Math.max(100, (courante.son.ms - positionLecteur()) / allureAudio());
-  return courante?.debut ? Math.max(150, dureeParole(courante.t) - (performance.now() - courante.debut)) : 0;
+  if (!courante) return 0;
+  const apres = file.reduce((n, p) => n + dureeParole(p.t) + 200, 0); // phrases encore en file
+  if (!courante.debut) return dureeParole(courante.t) + apres;
+  if (courante.u?.audio) return Math.max(100, (courante.son.ms - positionLecteur()) / allureAudio()) + apres;
+  return Math.max(150, dureeParole(courante.t) - (performance.now() - courante.debut)) + apres;
 }

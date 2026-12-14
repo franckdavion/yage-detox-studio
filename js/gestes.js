@@ -103,6 +103,24 @@ export const enMiroir = (t) => t && t.replace(COTES, (_, av, nom, cote) => `${av
 export const sansChangement = (t) => t
   .replace(/,? (puis|et) change de (côté|jambe)/giu, "").replace(/ ?Change de (côté|jambe)\./giu, "").replace(/ avant (de changer de côté|l'autre côté)/giu, "").trim();
 
+// Conseil dit pendant la tenue : découpé en phrases qui tiennent dans un souffle, « inspire… » et « expire… » séparés
+const LONG = 72;
+export function morceaux(t) {
+  if (!t) return [];
+  const propre = (x) => { x = x.trim().replace(/\s*[,;:]$/, ""); return x && x[0].toUpperCase() + x.slice(1) + (/[.!?]$/.test(x) ? "" : "."); };
+  const parts = /^inspire/i.test(t) ? t.split(/(?<=[,;.])(?<!pause,) (?=(?:puis |sans pause, )?expire)/i) : [t];
+  const out = [];
+  for (const p of parts) {
+    if (p.length <= 88) { out.push(p); continue; }
+    let ligne = "";
+    for (const bout of p.split(/(?<=[;.]) /)) {
+      if (ligne && (ligne + " " + bout).length > LONG) { out.push(ligne); ligne = bout; } else ligne = ligne ? ligne + " " + bout : bout;
+    }
+    out.push(ligne);
+  }
+  return out.length > 1 ? out.map(propre) : [t];
+}
+
 // Geste en cours : il part quand la phrase commence et arrive avec elle, sans jamais se presser
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export class Geste {
