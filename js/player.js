@@ -462,11 +462,12 @@ class Session {
   // La phrase suivante attend la fin de celle-ci et celle du geste qu'elle décrit : le coach n'est jamais en retard sur la voix
   lirePhrase(i) {
     const d = this.deroule;
-    d.suivante = Infinity;
+    d.suivante = d.limite = Infinity;
     speak(d.phrases[i][0], { surPhrase: () => { if (this.deroule === d && this.waitingVoice) this.direPhrase(i); } }).then(() => {
       if (this.deroule !== d || !this.waitingVoice) return;
       if (d.i < i) return this.lireEnSilence(); // voix refusée par l'appareil
       d.suivante = Math.max(this.elapsed + 300, this.geste.fin - 200);
+      d.limite = performance.now() + (d.suivante - this.elapsed) / speed() + 400; // affichage lent (chargement du coach) : la voix n'attend pas davantage
     });
   }
   direPhrase(i) {
@@ -481,7 +482,7 @@ class Session {
   finirDeroule() {
     const d = this.deroule;
     this.waitingVoice = false;
-    d.suivante = Infinity;
+    d.suivante = d.limite = Infinity;
     const but = d.phrases.map((p) => p[1]).filter((v) => v != null).pop();
     if (but !== undefined) this.geste.aller(but, this.elapsed); // rien n'a été oublié, même si une phrase a sauté
     this.phaseLength = Math.max(this.elapsed + d.suite, this.geste.fin + 1200);
@@ -490,7 +491,7 @@ class Session {
   lireEnSilence() { this.waitingVoice = false; this.deroule.suivante = this.elapsed; }
   suivreDeroule() {
     const d = this.deroule;
-    if (!d || this.elapsed < d.suivante) return;
+    if (!d || (this.elapsed < d.suivante && !(performance.now() > d.limite))) return;
     if (d.i >= d.phrases.length - 1) return this.finirDeroule();
     if (this.waitingVoice) return this.lirePhrase(d.i + 1);
     const texte = this.direPhrase(d.i + 1);
@@ -530,7 +531,7 @@ class Session {
     this.last = now;
     if (!this.paused && this.phase !== "fin") {
       const avant = this.elapsed;
-      this.elapsed += Math.min(dt, 250) * speed() * this.allure(dt);
+      this.elapsed += Math.min(dt, 1000) * speed() * this.allure(dt);
       const butee = this.finRepere - AVANCE * speed() - 1;
       if (this.etire && avant <= butee) this.elapsed = Math.min(this.elapsed, butee); // le souffle suivant attend la fin de la phrase
       this.update();
