@@ -268,7 +268,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dial-art .zen-art { transform: scale(1.15); }
 .dial-art .pfig-photo { left: 10%; right: 10%; top: 16%; bottom: 16%; width: 80%; height: 68%; object-position: center; }
 .dial-visual .pose-figure { inset: 14%; width: 72%; height: 72%; }
-.dial-visual .pose-label { left: 0; right: 0; top: 12%; text-align: center; font-size: 0.62rem; }
+.dial-visual .pose-label { left: 15%; right: 15%; top: 13%; text-align: center; text-wrap: balance; font-size: 0.62rem; letter-spacing: 0.06em; }
+@media (max-height: 740px) { .dial-visual .pose-label { left: 22%; right: 22%; } }
 .dial-visual.mirror .pfig-photo, .dial-visual.mirror .pose-figure { transform: scaleX(-1); }
 .dial-namaste { position: absolute; inset: 0; display: grid; place-items: center; font-size: 3.4rem; background: radial-gradient(circle, color-mix(in srgb, var(--sage) 35%, var(--paper)), var(--sand)); }
 .dial-readout { display: flex; flex-direction: column; align-items: center; margin-top: -4px; }

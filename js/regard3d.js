@@ -72,19 +72,19 @@ export function creerRegard3d(el, posture, { decor = "", interactif = false, fix
         s = { ...m0, gx: m0.gx * k, gy: m0.gy * k, head: m0.head.map((v) => v * k) };
         tenue = true;
       }
-      texte = "Je m'installe, tête droite";
+      texte = "Je m'installe";
       if (motif === "palming" && t > 1400 && t < 7200) { // les paumes se frottent pour se réchauffer
         const k = 0.5 - 0.5 * Math.cos(((t - 2300) / 2900) * Math.PI * 16);
         geste = t < 2300 ? trajet(pose("yeuxRepos"), pose("yeuxFrotte0"), pose("yeuxDevant"), doux((t - 1400) / 900))
           : t < 5200 ? { a: pose("yeuxFrotte0"), b: pose("yeuxFrotte1"), t: k }
           : trajet(pose("yeuxFrotte0"), pose("yeuxPalming"), pose("yeuxOuvre"), doux((t - 5200) / 2000));
-        texte = t < 5200 ? "Je réchauffe mes mains" : "Mains chaudes en coque";
+        texte = t < 5200 ? "Je chauffe mes mains" : "Mains en coque";
         if (t > 5600) s.open = [1 - doux((t - 5600) / 700), 1 - doux((t - 5600) / 700)];
       } else if (MAINS[motif] && t >= 1400) {
         m = motif === "palming" ? 1 : doux((t - 1400) / 2600);
         if (motif === "palming" || motif === "massage") { const o = 1 - doux((t - 2600) / 700); s.open = [o, o]; s.noBlink = true; }
         if (motif === "unoeil") s.open = [1 - doux((t - 2900) / 600), 1];
-        if (motif === "palming") texte = "Mains chaudes en coque";
+        if (motif === "palming") texte = "Mains en coque";
       }
       t = reel;
     } else if (phase === "sortie") {

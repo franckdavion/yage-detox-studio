@@ -65,7 +65,7 @@ export function motion(motif, t, cycleMs, length) {
       const v = smooth((u - 0.45) / 0.1) * (1 - smooth((u - 0.9) / 0.1));
       s.open = [0.04, 1];
       s.gx = lerp(0.25, -0.15, v); s.gy = lerp(0.12, -0.18, v);
-      s.label = u > 0.5 && u < 0.95 ? "Encore plus loin" : "Un objet net, au loin";
+      s.label = u > 0.5 && u < 0.95 ? "Encore plus loin" : "Un objet au loin";
       break;
     }
     case "presloin": {
@@ -120,7 +120,7 @@ export function motion(motif, t, cycleMs, length) {
       s.noBlink = true;
       break;
     }
-    case "papillon": { const o = 0.5 + 0.5 * Math.cos(TAU * u); s.open = [o, o]; s.label = "Comme des ailes de papillon"; s.noBlink = true; break; }
+    case "papillon": { const o = 0.5 + 0.5 * Math.cos(TAU * u); s.open = [o, o]; s.label = "Ailes de papillon"; s.noBlink = true; break; }
     case "clignements": {
       if (t < 5000) { const o = Math.cos(TAU * ((t % 400) / 400)) > 0 ? 1 : 0.05; s.open = [o, o]; s.label = "Clignements rapides"; }
       else { s.label = "Regard posé"; }
@@ -128,8 +128,8 @@ export function motion(motif, t, cycleMs, length) {
       break;
     }
     case "palming": s.open = [0, 0]; s.hands = "palming"; s.label = "Obscurité et chaleur"; s.noBlink = true; break;
-    case "massage": s.open = [0, 0]; s.hands = "massage"; s.massage = u; s.label = "Petits cercles très doux"; s.noBlink = true; break;
-    default: s.label = "Tête droite, visage détendu";
+    case "massage": s.open = [0, 0]; s.hands = "massage"; s.massage = u; s.label = "Petits cercles doux"; s.noBlink = true; break;
+    default: s.label = "Visage détendu";
   }
   return s;
 }
@@ -273,8 +273,8 @@ export function createEyeGuide(el, posture, { background = true } = {}) {
     } else if (phase === "installation") {
       s = motion("neutre", t, cycleMs, 0);
       // Palming : les mains arrivent doucement à la fin de l'installation
-      if (posture.motif === "palming" && t > 3000) { s = motion("palming", t, cycleMs, 0); setLabel("Mains chaudes en coque"); }
-      else setLabel("Je m'installe, tête droite");
+      if (posture.motif === "palming" && t > 3000) { s = motion("palming", t, cycleMs, 0); setLabel("Mains en coque"); }
+      else setLabel("Je m'installe");
     } else if (phase === "sortie") {
       s = motion("neutre", t, cycleMs, 0);
       if (t < 1500 && (posture.motif === "palming" || posture.motif === "massage")) s.open = [0, 0];
