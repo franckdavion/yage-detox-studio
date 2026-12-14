@@ -433,14 +433,14 @@ export const POSTURES_YEUX = [
 export const PROGRAMMES_YEUX = [
   {
     id: "yeux-reposes",
-    titre: "Yeux reposés · 5 min",
+    titre: "Yeux reposés",
     description: "La gym des yeux essentielle, entrecoupée de palming, idéale après une longue journée d'écran.",
     theme: "ecrans",
     postures: ["yeux-installation", "yeux-palming", "yeux-vertical", "yeux-horizontal", "yeux-diagonales", "yeux-cercles", "yeux-palming", "yeux-pres-loin", "yeux-papillon", "yeux-palming"],
   },
   {
     id: "yeux-pause-ecran",
-    titre: "Pause écran · 2 min",
+    titre: "Pause écran",
     description: "Une respiration pour les yeux entre deux réunions : regard au loin, papillon, palming.",
     theme: "ecrans",
     postures: ["yeux-quatre-directions", "yeux-papillon", "yeux-clignements", "yeux-palming"],

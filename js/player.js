@@ -5,6 +5,8 @@ import { speak, stopSpeaking, pauseSpeaking, resumeSpeaking, isSpeaking } from "
 import { esc, fmt, icon, postureFigure } from "./ui.js";
 import { createCharacter } from "./animation.js";
 import { videoFor } from "./data/videos.js";
+import { legendeMuscles } from "./ui.js";
+import { cameraPossible, cameraPour, creerCamera } from "./camera.js";
 
 const ROOT = () => document.getElementById("player-root");
 // Vitesse de lecture : accélère ou ralentit le tempo (minuteur, souffle, personnage, voix)
@@ -27,10 +29,11 @@ function expand(entries) {
 
 let current = null;
 
-export function openPlayer(entries, { titre = "" } = {}) {
+export function openPlayer(entries, { titre = "", camera = false } = {}) {
   closePlayer();
   current = new Session(expand(entries), titre);
   current.mount();
+  if (camera) current.basculerCamera();
 }
 
 export function closePlayer() {
@@ -80,6 +83,8 @@ class Session {
           <h2 data-ref="name"></h2>
           <div class="muted serif" data-ref="sub" style="font-style:italic;font-size:1.1rem"></div>
         </div>
+        <div class="scene">
+        <div class="cam" data-ref="cam" hidden></div>
         <div class="dial">
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle class="track" cx="50" cy="50" r="46" fill="none" stroke-width="1.5"/>
@@ -91,9 +96,12 @@ class Session {
             <div class="dial-visual" data-ref="visual"></div>
           </div>
         </div>
+        <div class="cam-note" data-ref="note" hidden><span data-ref="notev"></span><small>alignement</small></div>
+        </div>
         <div class="dial-readout">
           <div class="dial-time" data-ref="time">—</div>
           <div class="dial-breath" data-ref="breath"></div>
+          <div class="legende-muscles" data-ref="muscles"></div>
         </div>
         <div class="voicewave" data-ref="wave" aria-hidden="true">${"<span></span>".repeat(18)}</div>
         <p class="cue-text" data-ref="cue" aria-live="polite"></p>
@@ -107,6 +115,7 @@ class Session {
           <button class="ctrl" data-act="prev" aria-label="Posture précédente">${icon("prev")}</button>
           <button class="ctrl main" data-act="toggle" aria-label="Pause / lecture">${icon("pause")}</button>
           <button class="ctrl" data-act="next" aria-label="Étape suivante">${icon("next")}</button>
+          ${cameraPossible() && this.steps.some((s) => cameraPour(s.posture)) ? `<button class="ctrl cam-btn" data-act="camera" aria-pressed="false" aria-label="Me corriger avec la caméra" title="Me corriger avec la caméra">${icon("camera")}</button>` : ""}
         </div>
         <div class="next-up muted" data-ref="nextup"></div>
       </div>`;
@@ -121,6 +130,7 @@ class Session {
       if (a === "toggle") this.togglePause();
       if (a === "next") this.skip();
       if (a === "prev") this.back();
+      if (a === "camera") this.basculerCamera();
       if (a === "speed") {
         const i = SPEEDS.indexOf(speed());
         state.vitesseLecture = SPEEDS[(i + 1) % SPEEDS.length];
@@ -147,7 +157,15 @@ class Session {
       if (a === "voice") {
         state.voix.active = !state.voix.active;
         b.innerHTML = icon(state.voix.active ? "voice" : "mute");
-        if (!state.voix.active) stopSpeaking();
+        save();
+        if (!state.voix.active) {
+          // Voix coupée en cours de consignes : on laisse le temps de les lire à l'écran
+          if (this.waitingVoice) {
+            this.waitingVoice = false;
+            this.phaseLength = this.elapsed + (this.phase === "installation" ? 30000 : 15000);
+          }
+          stopSpeaking();
+        }
       }
     });
     // Barre de progression : toucher / glisser pour se déplacer dans la tenue
@@ -203,7 +221,7 @@ class Session {
     this.video = null;
     const toCharacter = () => {
       this.video = null;
-      this.character = createCharacter(v, posture, { aspect: 1.05 });
+      this.character = createCharacter(v, posture, { aspect: 1.05, interactif: true });
       this.renderCharacter();
     };
     if (render3d) {
@@ -228,10 +246,57 @@ class Session {
       length: this.phase === "tenue" ? this.phaseLength : 0,
       breath: this.phase === "tenue" ? this.breathEased : null,
       inhale: this.phase === "tenue" ? this.inhaling : null,
+      parle: !this.paused && isSpeaking(),
     });
   }
 
+  // --- Correction par la caméra ---
+  basculerCamera() {
+    const b = this.el.querySelector('[data-act="camera"]'), actif = !this.camera;
+    if (!b) return;
+    b.setAttribute("aria-pressed", actif);
+    this.el.classList.toggle("avec-camera", actif && cameraPour(this.step.posture));
+    this.refs.cam.hidden = !actif;
+    if (!actif) {
+      this.camera.arreter();
+      this.camera = null;
+      this.refs.cam.innerHTML = "";
+      this.refs.note.hidden = true;
+      return;
+    }
+    this.avis = { conseil: "", depuis: 0, dit: 0, bravo: false };
+    this.notes = [];
+    this.camera = creerCamera(this.refs.cam, (a) => this.surAvis(a));
+    this.camera.suivre(this.step.posture, this.step.cote);
+    if (!cameraPour(this.step.posture)) { this.refs.cue.textContent = "Cette posture se voit mal à la caméra : suis le coach. Je t'observe dès la prochaine."; return; }
+    this.refs.cue.textContent = "Pose ton téléphone à deux mètres, caméra vers toi. Tout reste sur ton appareil : rien n'est enregistré ni envoyé.";
+  }
+
+  surAvis({ score, conseil, erreur }) {
+    if (!this.camera) return;
+    const r = this.refs, juge = this.phase === "tenue" && score !== null && score !== undefined && !this.paused;
+    r.note.hidden = !juge;
+    if (erreur || this.paused || this.phase === "fin") return;
+    const now = performance.now(), s = this.avis;
+    if (juge) {
+      const n = Math.round(score * 100);
+      r.notev.textContent = `${n} %`;
+      r.note.dataset.niveau = n >= 85 ? "bien" : n >= 60 ? "presque" : "ajuster";
+      this.notes.push(n);
+    } else if (this.phase !== "tenue" && score !== null) return; // pendant l'installation, on ne corrige pas
+    // Un conseil n'est donné que s'il persiste, et jamais deux fois de suite trop vite
+    const bien = juge && score >= 0.85, texte = bien ? "Très bien, ton corps est aligné. Respire." : conseil;
+    if (texte !== s.conseil) { s.conseil = texte; s.depuis = now; return; }
+    if (!texte || now - s.depuis < 1800 || (bien && s.bravo)) return;
+    if (now - s.dit < (s.dernier === texte ? 16000 : 8000) || isSpeaking()) return;
+    s.dit = now; s.dernier = texte; s.bravo = bien;
+    r.cue.textContent = texte;
+    speak(texte);
+  }
+
   destroy() {
+    this.camera?.arreter();
+    this.camera = null;
     cancelAnimationFrame(this.raf);
     stopSpeaking();
     document.removeEventListener("keydown", this.onKey);
@@ -259,6 +324,7 @@ class Session {
   // --- Phases ---
   startPhase(phase) {
     this.phase = phase;
+    const run = (this.phaseRun = (this.phaseRun || 0) + 1); // une voix annulée d'une phase précédente ne doit pas faire avancer celle-ci
     if (this.video && phase !== "tenue") this.video.playbackRate = speed();
     this.elapsed = 0;
     this.spoken = new Set();
@@ -270,9 +336,17 @@ class Session {
     if (phase !== "fin") this.setVisual(phase);
     this.renderCharacter();
     r.sub.textContent = posture.sanskrit + (cote ? ` · côté ${cote}` : "");
+    r.muscles.innerHTML = phase === "fin" ? "" : legendeMuscles(posture);
     const next = this.steps[this.index + 1];
     r.nextup.textContent = next ? `Ensuite : ${next.posture.nom}${next.cote ? " (côté " + next.cote + ")" : ""}` : "Dernière posture";
 
+    const cb = this.el.querySelector('[data-act="camera"]');
+    if (cb && !this.camera) cb.classList.toggle("indispo", !cameraPour(posture));
+    if (this.camera) {
+      r.note.hidden = true;
+      this.el.classList.toggle("avec-camera", cameraPour(posture) && phase !== "fin");
+      if (phase === "installation") { this.notes = []; this.avis = { conseil: "", depuis: 0, dit: 0, bravo: false }; this.camera.suivre(posture, cote); }
+    }
     if (phase === "installation") {
       r.phase.textContent = "Installation";
       chime(520);
@@ -287,7 +361,7 @@ class Session {
       this.waitingVoice = state.voix.active;
       if (state.voix.active) {
         this.speakSeq(lines).then(() => {
-          if (this.phase === "installation") { this.waitingVoice = false; this.phaseLength = this.elapsed + 4000; }
+          if (this.phaseRun === run && this.waitingVoice) { this.waitingVoice = false; this.phaseLength = this.elapsed + 4000; }
         });
       }
       this.setTimeDisplay("Prépare-toi");
@@ -307,11 +381,15 @@ class Session {
       chime(440);
       const lines = this.step.posture.sortie || ["Sors doucement de la posture."];
       r.cue.textContent = lines[0];
+      if (this.camera && this.notes.length > 20) {
+        const moyenne = Math.round(this.notes.reduce((a, b) => a + b, 0) / this.notes.length);
+        r.cue.textContent = `Alignement moyen : ${moyenne} %. ${lines[0]}`;
+      }
       this.phaseLength = state.voix.active ? 0 : 15000;
       this.waitingVoice = state.voix.active;
       if (state.voix.active) {
         this.speakSeq(["Sors doucement de la posture.", ...lines, "Prends un moment pour ressentir."]).then(() => {
-          if (this.phase === "sortie") { this.waitingVoice = false; this.phaseLength = this.elapsed + 6000; }
+          if (this.phaseRun === run && this.waitingVoice) { this.waitingVoice = false; this.phaseLength = this.elapsed + 6000; }
         });
       }
       this.setTimeDisplay("Ressens");
@@ -507,7 +585,7 @@ class Session {
       r.visual.style.transform = "scale(1)";
       r.breath.textContent = "";
       if (this.phase === "installation" && !state.voix.active && this.cueQueue?.length) {
-        const per = this.phaseLength / (this.cueQueue.length + 1);
+        const per = Math.min(this.phaseLength, 30000) / (this.cueQueue.length + 1);
         const i = Math.floor(this.elapsed / per) - 1;
         if (i >= 0 && this.cueQueue[i]) r.cue.textContent = this.cueQueue[i];
       }

@@ -33,7 +33,11 @@ Facultatif : `adaptations` (clés `genoux`, `dos`, `hanches`, `epaules`, `chevil
 1. Ajouter l'appel `defineEtirement({...})` dans `js/data/etirements.js`, dans la section de sa zone.
 2. Choisir les poses parmi celles qui existent ; si aucune ne convient, créer une nouvelle pose dans l'objet `P`
    de `js/animation.js` (articulations H, N, P, K1, F1, K2, F2, E1, W1, E2, W2 ; repère 320 × 200, sol à y = 158,
-   personnage de profil tourné vers la droite) et la vérifier visuellement.
+   personnage de profil tourné vers la droite) et la vérifier visuellement. Garder des longueurs réalistes
+   (torse ≈ 50, cuisse et tibia ≈ 41, bras ≈ 27 + 25). Pose de face : l'ajouter à `TOUR` ; dos rond ou creux : à `COURBE`.
+   Ces poses pilotent aussi le **coach 3D** : `js/poses3d.js` les passe en trois dimensions. Compléter `D3` quand le profil
+   ne suffit pas (jambes croisées, bras écartés, torsion, angle de vue) et `PASSAGES` quand le geste direct traverserait le corps.
+   `js/corps.js` ne dessine plus que le personnage de secours (appareil sans WebGL, modèle non chargé).
 3. L'ajouter à un programme de `PROGRAMMES_ETIREMENTS` si c'est pertinent (au moins « Étirements complets »).
 4. Incrémenter `VERSION` dans `sw.js` et `APP_VERSION` dans `js/app.js`.
 5. Tester (aucune alerte « [Modèle étirement] » dans la console, fiche, carte et lecteur corrects), puis commit et push sur `main`.
@@ -68,6 +72,22 @@ defineEtirement({
   minuteur: { duree: 30, cotes: true },
 }),
 ```
+
+## Coach 3D
+
+- `js/coach3d.js` : moteur (three.js, squelette, appuis au sol, caméra, lumière) ; `js/personnage3d.js` : lien avec le lecteur, les fiches et les cartes.
+- Modèles : `assets/coach/coach-femme.glb` et `coach-homme.glb`, créés avec MakeHuman/MPFB (CC0). Ne pas publier de rig ni d'animation Mixamo.
+- three.js r170 (licence MIT) est dans `js/vendor/` : pas de CDN, l'app fonctionne hors ligne.
+- Outils de contrôle non publiés : `.claude/coach.js` (planches de poses, muscles, test de la caméra) et `.claude/controle.js` (sauts, membres sous le tapis).
+
+## Muscles, séances sur mesure, caméra
+
+- `js/data/muscles.js` : muscles étirés / au travail par posture (`:r` ou `:l` pour un seul côté du coach). Nouvel étirement : ajouter sa ligne dans `PAR_POSTURE`
+  (sinon les muscles de sa pose sont repris). Les zones du corps sont dans `js/muscles3d.js`.
+- `js/data/objectifs.js` + `composer()` dans `js/sequences.js` : séance selon objectif, niveau, durée (à 10 % près) et contraintes du profil.
+- `js/camera.js` + `js/posture.js` : correction par la caméra, sur l'appareil. `VERIFIEES` ne contient que des postures mesurées avec `testCamera`
+  (`.claude/coach.js`) : ne pas en ajouter sans mesure. `js/vendor/mediapipe/vision_bundle.js` est modifié (statistiques d'usage supprimées) : à refaire si mise à jour,
+  et changer alors `CAMERA` dans `sw.js`.
 
 ## Autres méthodes
 

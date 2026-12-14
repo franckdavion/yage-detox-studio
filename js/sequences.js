@@ -1,5 +1,8 @@
-// Générateur de séances thématiques adaptées au profil
+// Générateur de séances : objectif, niveau et durée, dans le respect des contraintes du profil
 import { allPostures, warningsFor } from "./store.js";
+import { OBJECTIFS } from "./data/objectifs.js";
+import { musclesDe } from "./data/muscles.js";
+import { posesFor } from "./animation.js";
 
 const TRANSITION = 60; // secondes estimées pour l'installation et la sortie (Yin)
 
@@ -12,60 +15,79 @@ export function totalSeconds(entries) {
   return entries.reduce((s, e) => s + cost(e.posture, e.duree), 0);
 }
 
-// theme : clé de THEMES ou "" ; minutes : durée cible ; style : filtre éventuel
-export function generate({ theme = "", minutes = 30, style = "" } = {}) {
-  const pool = allPostures().filter(
-    (p) => warningsFor(p).length === 0 && (!style || p.style === style)
-  );
-  // Posture finale : Savasana pour le Yin, relaxation finale pour la chaise
-  const finale = style === "chaise" ? "chaise-relaxation" : style === "yeux" ? "yeux-palming" : style === "etirements" ? "etir-enfant-bras" : style === "pilates" ? "pil-sirene" : "savasana";
-  const savasana = pool.find((p) => p.id === finale);
-  const openId = style === "chaise" ? "chaise-assise" : style === "yeux" ? "yeux-installation" : style === "pilates" ? "pil-chat" : null;
-  const rest = pool.filter((p) => p.id !== finale && p.id !== openId);
-  const opening = openId ? pool.find((p) => p.id === openId) : null;
-  const score = (p) => (theme && p.themes?.includes(theme) ? 10 : 0) + Math.random() * 4;
-  const bucket = (m) => rest.filter((p) => p.moments?.[0] === m).sort((a, b) => score(b) - score(a));
+const NIVEAU = { debutant: 0, intermediaire: 1, avance: 2 };
+// Durée des tenues selon le niveau
+const TENUE = { debutant: 0.75, intermediaire: 1, avance: 1.2 };
+// Ordre naturel d'une séance : debout, puis à genoux, assis, sur le ventre, sur le dos
+const RANG = [[/^debout/, 0], [/^(quatrePattes|diamant)/, 1], [/^(assis|pilAssis|pilBoule|pilRollUp|pilAppui)/, 2], [/^(ventre)/, 3], [/^pilCote/, 4], [/^dos/, 5]];
+const rang = (p) => RANG.find(([re]) => re.test(posesFor(p)[0]?.nom || ""))?.[1] ?? 2;
+const base = (liste) => [...new Set(liste.map((x) => x.split(":")[0]))];
+const arrondi = (d) => (d < 60 ? Math.round(d / 5) * 5 : Math.round(d / 15) * 15);
 
-  const finalDur = savasana ? (style === "yin" || !style ? 300 : savasana.duree) : 0;
-  // Étirements : on équilibre les zones (dos, jambes, hanches, haut du corps)
-  if (style === "etirements") {
-    const zones = ["dos", "jambes", "hanches", "haut"];
-    const out = [];
-    let left = minutes * 60 - (savasana ? cost(savasana, finalDur) : 0);
-    const pools = zones.map((z) => rest.filter((p) => p.zone === z).sort((a, b) => score(b) - score(a)));
-    let added = true;
-    while (added) {
-      added = false;
-      for (const pl of pools) {
-        const p = pl.shift();
-        if (p && cost(p) <= left) { out.push({ posture: p, duree: p.duree }); left -= cost(p); added = true; }
-      }
-    }
-    // Ordre doux : debout et à genoux d'abord, au sol ensuite
-    const order = { debut: 0, milieu: 1, fin: 2 };
-    out.sort((a, b) => order[a.posture.moments[0]] - order[b.posture.moments[0]]);
-    if (savasana) out.push({ posture: savasana, duree: finalDur });
-    return out;
-  }
-  let budget = minutes * 60 - (savasana ? cost(savasana, finalDur) : 0);
-  const chosen = opening ? [{ posture: opening, duree: opening.duree }] : [];
-  const take = (list, share) => {
-    let local = budget * share;
-    for (const p of list) {
-      if (chosen.some((c) => c.posture.id === p.id)) continue;
-      const c = cost(p);
-      if (c <= local || (chosen.length === 0 && c <= budget)) {
-        chosen.push({ posture: p, duree: p.duree });
-        local -= c;
-      }
-    }
+// objectif : clé de OBJECTIFS · niveau : clé de NIVEAU · minutes : durée voulue (à 10 % près)
+export function composer({ objectif, niveau = "debutant", minutes = 20, hasard = Math.random }) {
+  const o = OBJECTIFS[objectif], cible = minutes * 60;
+  const pool = allPostures().filter((p) => !warningsFor(p).length && (NIVEAU[p.niveau] ?? 0) <= NIVEAU[niveau]);
+  const permis = pool.filter((p) => o.styles.includes(p.style) && p.id !== "savasana");
+  const fixe = (p) => p.mode === "flux" || p.yeux; // exercice compté en répétitions : durée non modifiable
+  // Les tenues longues du Yin se raccourcissent dans une séance brève
+  const duree = (p) => (fixe(p) ? p.duree : arrondi(Math.max(20, Math.min(p.duree * TENUE[niveau], p.duree >= 120 ? Math.max(60, cible * 0.16) : 60))));
+
+  const fin = pool.find((p) => p.id === (o.fin || (minutes >= 10 ? "savasana" : ""))), debut = pool.find((p) => p.id === o.debut);
+  const dureeFin = fin ? (fin.id === "savasana" ? arrondi(Math.max(60, Math.min(420, cible * 0.12))) : fin.duree) : 0;
+  const choisis = [];
+  let reste = cible - (fin ? cost(fin, dureeFin) : 0);
+  const prendre = (p, d = duree(p)) => { choisis.push({ posture: p, duree: d }); reste -= cost(p, d); };
+  if (debut) prendre(debut);
+
+  // Intérêt d'une posture pour l'objectif, moins ce qui a déjà été travaillé
+  const couverts = {}, poses = new Set();
+  const note = (p) => {
+    const m = musclesDe(p), e = base(m.etire), t = base(m.travail);
+    let n = 0;
+    for (const x of e) if (o.muscles.includes(x)) n += 5 / (1 + (couverts[x] || 0));
+    for (const x of t) if (o.travail.includes(x)) n += 5 / (1 + (couverts[x] || 0));
+    n += (p.themes || []).filter((x) => o.themes.includes(x)).length * 4;
+    n += (o.styles.length - o.styles.indexOf(p.style)) * 0.8;
+    if (p.niveau === niveau) n += 1;
+    if (minutes <= 10) n -= (cost(p, duree(p)) / cible) * 25; // séance brève : plusieurs gestes courts plutôt qu'un long
+    return n;
   };
-  const debut = bucket("debut"), milieu = bucket("milieu"), fin = bucket("fin");
-  take(debut, 0.3);
-  budget = minutes * 60 - totalSeconds(chosen) - (savasana ? cost(savasana, finalDur) : 0);
-  take(milieu, 0.65);
-  budget = minutes * 60 - totalSeconds(chosen) - (savasana ? cost(savasana, finalDur) : 0);
-  take(fin, 1);
-  if (savasana) chosen.push({ posture: savasana, duree: finalDur });
-  return chosen;
+  const reserve = permis.filter((p) => p !== fin && p !== debut).map((p) => ({ p, alea: hasard() * 4 }));
+  while (reserve.length) {
+    reserve.sort((a, b) => note(b.p) + b.alea - note(a.p) - a.alea);
+    // Deux postures qui se ressemblent (même pose) ne se suivent pas dans la même séance
+    const i = reserve.findIndex(({ p }) => (p.yeux || !poses.has(posesFor(p)[1]?.nom)) && cost(p, duree(p)) <= reste + 15);
+    if (i < 0) break;
+    const [{ p }] = reserve.splice(i, 1);
+    prendre(p);
+    poses.add(posesFor(p)[1]?.nom);
+    const m = musclesDe(p);
+    for (const x of base([...m.etire, ...m.travail])) couverts[x] = (couverts[x] || 0) + 1;
+    if (reste < 25) break;
+  }
+
+  // Mise en ordre : échauffement, cœur de séance, retour au calme ; peu de changements de position
+  const moment = { debut: 0, milieu: 1, fin: 2 };
+  const corps = choisis.filter((e) => e.posture !== debut);
+  corps.sort((a, b) => rang(a.posture) - rang(b.posture) || (moment[a.posture.moments?.[0]] ?? 1) - (moment[b.posture.moments?.[0]] ?? 1));
+  let seance = [...choisis.filter((e) => e.posture === debut), ...corps];
+
+  // Il reste du temps ? Les tenues s'allongent (au plus ×1,6), puis la séance reprend un second tour
+  const etirer = () => {
+    const souples = seance.filter((e) => !fixe(e.posture));
+    const total = souples.reduce((s, e) => s + e.duree * (e.posture.cotes ? 2 : 1), 0);
+    if (!total || reste <= 0) return;
+    const k = Math.min(1.6, 1 + reste / total);
+    for (const e of souples) { const avant = cost(e.posture, e.duree); e.duree = arrondi(e.duree * k); reste -= cost(e.posture, e.duree) - avant; }
+  };
+  if (reste > 25) etirer();
+  for (let tour = 0; tour < 3 && reste > cible * 0.08; tour++) {
+    const ajout = [];
+    for (const e of corps) if (cost(e.posture, e.duree) <= reste + 15) { ajout.push({ ...e }); reste -= cost(e.posture, e.duree); }
+    if (!ajout.length) break;
+    seance.push(...ajout);
+  }
+  if (fin) seance.push({ posture: fin, duree: reste > 30 && fin.id === "savasana" ? arrondi(Math.min(420, dureeFin + reste)) : dureeFin });
+  return seance;
 }

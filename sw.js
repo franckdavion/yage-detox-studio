@@ -1,6 +1,7 @@
 // Service worker : permet d'ouvrir l'app et de pratiquer hors connexion.
 // Pense à changer VERSION à chaque mise à jour des fichiers pour rafraîchir le cache.
-const VERSION = "yds-v20";
+const VERSION = "yds-v23";
+const CAMERA = "yds-camera-1"; // à changer seulement si le moteur de la caméra est mis à jour
 const FILES = [
   "./",
   "index.html",
@@ -13,6 +14,13 @@ const FILES = [
   "js/player.js",
   "js/sequences.js",
   "js/animation.js",
+  "js/corps.js",
+  "js/coach3d.js",
+  "js/personnage3d.js",
+  "js/poses3d.js",
+  "js/vendor/three.module.min.js",
+  "js/vendor/GLTFLoader.js",
+  "js/vendor/BufferGeometryUtils.js",
   "js/import.js",
   "js/data/yin-yoga.js",
   "js/data/chaise.js",
@@ -21,6 +29,11 @@ const FILES = [
   "js/data/modele-etirement.js",
   "js/data/pilates.js",
   "js/data/videos.js",
+  "js/data/muscles.js",
+  "js/data/objectifs.js",
+  "js/muscles3d.js",
+  "js/posture.js",
+  "js/camera.js",
   "js/eyes.js",
   "assets/icon.svg",
   "assets/icon-180.png",
@@ -69,6 +82,9 @@ const IMAGES = [
   "assets/postures/sphinx-support.webp",
   "assets/postures/sphinx.webp",
   "assets/postures/torsion-dos.webp",
+  // Coachs 3D (2 Mo chacun)
+  "assets/coach/coach-femme.glb",
+  "assets/coach/coach-homme.glb",
 ];
 
 self.addEventListener("install", (e) => {
@@ -82,7 +98,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== CAMERA).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -95,6 +111,11 @@ self.addEventListener("fetch", (e) => {
   if (url.hostname === "api.anthropic.com") return;
   // Vidéos : lecture directe par le navigateur (requêtes partielles « Range », indispensables sur iPhone)
   if (/\.(mp4|webm|mov)$/i.test(url.pathname) || req.headers.has("range")) return;
+  // Moteur de la caméra (20 Mo, versions figées) : gardé dès la première activation, sans retéléchargement
+  if (url.origin === location.origin && /\/(vendor\/mediapipe|assets\/camera)\//.test(url.pathname)) {
+    e.respondWith(caches.open(CAMERA).then((c) => c.match(req.url).then((r) => r || fetch(req).then((res) => { if (res.ok) c.put(req.url, res.clone()); return res; }))));
+    return;
+  }
   // Réseau d'abord (pour recevoir les mises à jour), cache en secours hors ligne
   // Même origine : on revalide toujours auprès du serveur (pas de copie périmée du cache HTTP)
   const fresh = url.origin === location.origin ? new Request(req, { cache: "no-cache" }) : req;

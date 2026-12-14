@@ -1,15 +1,12 @@
 // Animations des postures : une silhouette articulée passe de la position de départ
 // à la posture finale, puis « respire » dans la tenue. Boucle douce, vue de profil.
 // Aucune dépendance : SVG + requestAnimationFrame.
+import { coachPossible } from "./coach3d.js";
+import { creerPersonnage3d } from "./personnage3d.js";
 import { zenIllustration } from "./ui.js";
 import { createEyeGuide } from "./eyes.js";
 import { state } from "./store.js";
-
-// Avatars : tenues dans la palette de l'app (sauge, terracotta, lin)
-const AVATARS = {
-  femme: { haut: ["#e0a688", "#ae6f52", "#c98b6b"], leg: ["#9aab8a", "#617256", "#7d8f6e"], leg2: ["#7f9070", "#55654b", "#66775a"], torse: 17, chignon: true },
-  homme: { haut: ["#93a483", "#56664b", "#6f8062"], leg: ["#b59a86", "#73594a", "#8f7462"], leg2: ["#97806f", "#5b4639", "#78604f"], torse: 19.5, chignon: false },
-};
+import { creerCorps } from "./corps.js";
 
 // Articulations : H tête, N épaules, P bassin, K/F genou/pied (jambe 1 et 2), E/W coude/main (bras 1 et 2)
 // Repère 320 × 200, sol à y = 158.
@@ -30,8 +27,8 @@ const P = {
   jambesMur: { H: [78, 150], N: [96, 152], P: [166, 150], K1: [168, 108], F1: [170, 62], K2: [172, 108], F2: [174, 62], E1: [112, 140], W1: [126, 128], E2: [114, 142], W2: [128, 130] },
   escargot: { H: [72, 152], N: [94, 148], P: [106, 100], K1: [76, 106], F1: [92, 82], K2: [80, 108], F2: [96, 84], E1: [114, 136], W1: [108, 114], E2: [116, 138], W2: [110, 116] },
   bebeHeureux: { H: [78, 148], N: [96, 150], P: [162, 152], K1: [150, 116], F1: [168, 84], K2: [154, 118], F2: [172, 86], E1: [128, 116], W1: [162, 88], E2: [130, 118], W2: [166, 90] },
-  debout: { H: [160, 38], N: [160, 56], P: [160, 106], K1: [160, 132], F1: [160, 158], K2: [164, 132], F2: [166, 158], E1: [158, 80], W1: [158, 104], E2: [162, 80], W2: [162, 104] },
-  cloche: { H: [150, 150], N: [154, 134], P: [166, 104], K1: [162, 132], F1: [160, 158], K2: [166, 132], F2: [166, 158], E1: [148, 146], W1: [158, 140], E2: [152, 148], W2: [162, 142] },
+  debout: { H: [161, 7], N: [158, 26], P: [158, 76], K1: [160, 117], F1: [156, 158], K2: [163, 117], F2: [161, 158], E1: [155, 53], W1: [160, 78], E2: [161, 53], W2: [166, 78] },
+  cloche: { H: [187, 138], N: [184, 118], P: [152, 80], K1: [160, 118], F1: [156, 158], K2: [163, 118], F2: [161, 158], E1: [194, 136], W1: [178, 151], E2: [190, 138], W2: [174, 153] },
   squat: { H: [158, 80], N: [160, 98], P: [150, 142], K1: [186, 124], F1: [170, 158], K2: [182, 128], F2: [166, 158], E1: [178, 116], W1: [168, 104], E2: [174, 118], W2: [166, 106] },
   lezard: { H: [226, 120], N: [208, 126], P: [148, 140], K1: [200, 118], F1: [204, 157], K2: [110, 156], F2: [64, 157], E1: [212, 142], W1: [214, 157], E2: [214, 144], W2: [218, 157] },
   pigeon: { H: [232, 146], N: [212, 148], P: [150, 146], K1: [196, 146], F1: [168, 156], K2: [110, 156], F2: [60, 156], E1: [236, 154], W1: [262, 155], E2: [238, 155], W2: [264, 156] },
@@ -52,13 +49,13 @@ const P = {
   chaiseSciatique: { H: [140, 54], N: [134, 70], P: [124, 106], K1: [154, 94], F1: [164, 110], K2: [160, 110], F2: [164, 157], E1: [148, 90], W1: [154, 96], E2: [146, 94], W2: [162, 108] },
   chaiseRelax: { H: [164, 128], N: [154, 104], P: [122, 106], K1: [164, 108], F1: [168, 156], K2: [160, 110], F2: [164, 157], E1: [162, 128], W1: [164, 152], E2: [160, 130], W2: [162, 154] },
   // --- Étirements (debout et allongé) ---
-  quadriceps: { H: [158, 38], N: [158, 56], P: [160, 106], K1: [164, 134], F1: [142, 110], K2: [162, 132], F2: [164, 158], E1: [150, 84], W1: [143, 108], E2: [174, 70], W2: [192, 66] },
-  mollet: { H: [196, 50], N: [184, 64], P: [150, 106], K1: [128, 132], F1: [104, 158], K2: [178, 128], F2: [180, 158], E1: [202, 62], W1: [218, 56], E2: [200, 66], W2: [216, 60] },
-  brasCroise: { H: [160, 38], N: [160, 56], P: [160, 106], K1: [160, 132], F1: [160, 158], K2: [164, 132], F2: [166, 158], E1: [180, 58], W1: [198, 58], E2: [170, 72], W2: [182, 60] },
-  triceps: { H: [162, 38], N: [160, 56], P: [160, 106], K1: [160, 132], F1: [160, 158], K2: [164, 132], F2: [166, 158], E1: [166, 20], W1: [150, 44], E2: [176, 42], W2: [168, 22] },
+  quadriceps: { H: [161, 7], N: [158, 26], P: [158, 76], K1: [163, 117], F1: [141, 82], K2: [161, 117], F2: [157, 158], E1: [144, 50], W1: [140, 76], E2: [183, 34], W2: [208, 28] },
+  mollet: { H: [196, 24], N: [184, 42], P: [156, 84], K1: [132, 119], F1: [104, 158], K2: [187, 115], F2: [180, 158], E1: [204, 58], W1: [219, 38], E2: [200, 60], W2: [218, 43] },
+  brasCroise: { H: [161, 7], N: [158, 26], P: [158, 76], K1: [160, 117], F1: [156, 158], K2: [163, 117], F2: [161, 158], E1: [184, 33], W1: [208, 31], E2: [178, 48], W2: [188, 32] },
+  triceps: { H: [163, 8], N: [158, 26], P: [158, 76], K1: [160, 117], F1: [156, 158], K2: [163, 117], F2: [161, 158], E1: [163, -2], W1: [147, 17], E2: [178, 8], W2: [166, -6] },
   cobra: { H: [212, 86], N: [198, 104], P: [140, 152], K1: [100, 155], F1: [60, 155], K2: [102, 156], F2: [62, 156], E1: [190, 130], W1: [202, 157], E2: [192, 131], W2: [204, 157] },
   nuqueLaterale: { H: [166, 72], N: [160, 90], P: [160, 144], K1: [196, 146], F1: [168, 156], K2: [126, 146], F2: [154, 156], E1: [178, 72], W1: [170, 62], E2: [150, 116], W2: [140, 140] },
-  pectoraux: { H: [168, 38], N: [164, 56], P: [160, 106], K1: [160, 132], F1: [160, 158], K2: [164, 132], F2: [166, 158], E1: [148, 82], W1: [138, 104], E2: [150, 84], W2: [140, 106] },
+  pectoraux: { H: [167, 7], N: [162, 26], P: [158, 76], K1: [160, 117], F1: [156, 158], K2: [163, 117], F2: [161, 158], E1: [145, 47], W1: [136, 71], E2: [148, 49], W2: [140, 73] },
   genouxPoitrine: { H: [78, 150], N: [96, 152], P: [162, 152], K1: [150, 118], F1: [176, 128], K2: [154, 120], F2: [180, 130], E1: [124, 134], W1: [150, 116], E2: [126, 136], W2: [154, 118] },
   jambeCiel: { H: [78, 150], N: [96, 152], P: [162, 152], K1: [166, 110], F1: [170, 66], K2: [202, 154], F2: [242, 154], E1: [120, 130], W1: [140, 112], E2: [122, 132], W2: [142, 114] },
   figure4: { H: [78, 150], N: [96, 152], P: [162, 152], K1: [176, 106], F1: [160, 120], K2: [160, 116], F2: [186, 124], E1: [128, 128], W1: [158, 118], E2: [130, 130], W2: [160, 120] },
@@ -102,6 +99,23 @@ const P = {
   banane: { H: [70, 138], N: [92, 146], P: [162, 152], K1: [200, 148], F1: [238, 140], K2: [202, 150], F2: [240, 142], E1: [70, 120], W1: [52, 108], E2: [74, 122], W2: [56, 110] },
 };
 
+// Attitude de chaque pose, pour le dessin du corps (js/corps.js) :
+//   tour   : 0 de profil → 1 de face (négatif : le bras 1 part de l'autre épaule)
+//   courbe : dos rond (négatif) ou dos creux (positif)
+// Propriété « a » non énumérable : les calculs sur les articulations ne la voient pas.
+const TOUR = {
+  assisTailleur: 1, nuqueLaterale: 1, pilAssisCote: 1, pilFlexionLaterale: 1, pilSireneHaut: -1, pilSirene: -1,
+  pilCote: 1, pilCoteAvant: 1, pilCoteArriere: 1, pilAssisBras: 0.5, pilAssisTorsion: 0.7, banane: -0.8,
+};
+const COURBE = {
+  dosRond: -5, chaiseDosRond: -5, enfant: -4, enfantBras: -3, flexionAvant: -3, papillon: -4, cloche: -2, escargot: -5,
+  pilEnroule: -3, pilTable: -3, pilJambeIsolee: -3, pilJambesCiel: -3, pilCiseaux: -3, pilBoule: -6, pilBouleArriere: -6,
+  pilRoulementArriere: -5, chaiseRelax: -4, pilAssisGenouxBras: -1.5, chaiseNuque: -1.5,
+  dosCreux: 3, chaiseDosCreux: 2, cobra: 3.5, sphinx: 3, pilCygne: 3, coeurFondant: 2, chaiseCoeur: 2, pilBrasse: 2, pigeon: 1, pilNage: 1,
+};
+for (const n in P) Object.defineProperties(P[n], { a: { value: [TOUR[n] || 0, COURBE[n] || 0] }, nom: { value: n } });
+export const POSES_PROFIL = P;
+
 // Départ → arrivée par posture (repli : par famille)
 const PAR_POSTURE = {
   papillon: ["assisTailleur", "papillon"],
@@ -110,7 +124,7 @@ const PAR_POSTURE = {
   escargot: ["dosGenouxPlies", "escargot"],
   "coeur-fondant": ["quatrePattes", "coeurFondant"],
   "jambes-mur": ["dosGenouxPlies", "jambesMur"],
-  diamant: ["assisJambesTendues", "diamant"],
+  diamant: ["quatrePattes", "diamant"],
   sphinx: ["ventre", "sphinx"],
   "double-pigeon": ["assisJambesTendues", "assisTailleur"],
   grenouille: ["quatrePattes", "grenouille"],
@@ -122,7 +136,7 @@ const PAR_POSTURE = {
   "heros-couche": ["diamant", "heros"],
   cygne: ["quatrePattes", "pigeon"],
   savasana: ["dosGenouxPlies", "dosAllonge"],
-  lacet: ["quatrePattes", "papillon"],
+  lacet: ["assisTailleur", "papillon"],
   libellule: ["assisJambesTendues", "flexionAvant"],
   guirlande: ["debout", "squat"],
   enfant: ["quatrePattes", "enfant"],
@@ -181,10 +195,32 @@ export function posesFor(p) {
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const ecart = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const avecAttitude = (pose, a) => Object.defineProperty(pose, "a", { value: a, configurable: true });
+// Point « milieu » (genou, coude) d'un membre de longueurs fixes l1 et l2, plié du même côté que « ref »
+function plier(a, b, ref, l1, l2) {
+  const d = ecart(a, b);
+  if (d < 1 || d >= l1 + l2 || d <= Math.abs(l1 - l2)) return ref;
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  const u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+  const cote = u[0] * (ref[1] - a[1]) - u[1] * (ref[0] - a[0]);
+  const s = Math.max(-1, Math.min(1, cote / 4)); // passage progressif d'un côté à l'autre, sans saut
+  return [a[0] + u[0] * x - u[1] * y * s, a[1] + u[1] * x + u[0] * y * s];
+}
+// Pose intermédiaire : les os gardent leur longueur, bras et jambes se plient au lieu de rétrécir
 function mix(a, b, t) {
   const o = {};
   for (const k in a) o[k] = lerp(a[k], b[k], t);
-  return o;
+  if (t > 0 && t < 1) {
+    const long = (x, y) => ecart(a[x], a[y]) + (ecart(b[x], b[y]) - ecart(a[x], a[y])) * t;
+    const tenir = (x, y) => { const d = ecart(o[x], o[y]); if (d > 1) o[y] = lerp(o[x], o[y], long(x, y) / d); };
+    const H = [o.H[0] - o.N[0], o.H[1] - o.N[1]];
+    tenir("P", "N");
+    o.H = [o.N[0] + H[0], o.N[1] + H[1]];
+    tenir("N", "H");
+    for (const [r, m, f] of [["P", "K1", "F1"], ["P", "K2", "F2"], ["N", "E1", "W1"], ["N", "E2", "W2"]]) o[m] = plier(o[r], o[f], o[m], long(r, m), long(m, f));
+  }
+  return avecAttitude(o, lerp(a.a, b.a, t));
 }
 
 // Durées du cycle (ms) : pause départ, transition, tenue qui respire, retour
@@ -192,85 +228,58 @@ const T = { debut: 900, entree: 2600, tenue: 4200, retour: 1300 };
 const CYCLE = T.debut + T.entree + T.tenue + T.retour;
 
 // ---------- Personnage illustré ----------
-// Couleurs du personnage : peau poudrée, haut terracotta, legging sauge, tapis lin.
-const C = {
-  peau: "#f0d3bf", peauOmbre: "#ddb59c", cheveux: "#4b3a31", haut: "#c98b6b", hautOmbre: "#b07457",
-  legging: "#7d8f6e", leggingOmbre: "#66775a", tapis: "#5f6f53", joue: "#e6a58a",
-};
-const N2 = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+const C = { tapis: "#5f6f53" };
 const f1 = (v) => v.toFixed(1);
-const seg = (...pts) => "M" + pts.map((q) => `${f1(q[0])} ${f1(q[1])}`).join("L");
 
 // Crée le personnage dans `el` et renvoie un contrôleur piloté de l'extérieur (par le lecteur)
 // ou par sa propre horloge (fiche). Rien ne bouge tant que render() n'est pas appelé : la pause est naturelle.
 let uid3d = 0;
-export function createCharacter(el, posture, { background = true, aspect = 1.5 } = {}) {
+export function createCharacter(el, posture, options = {}) {
+  const { background = true, interactif = false, fixe = false } = options;
+  if (posture.yeux || !coachPossible()) return creerDessin(el, posture, options);
+  let actuel;
+  const decor = background ? zenIllustration({ ...posture, famille: "__aucune__" }).replace('class="zen-art"', 'class="zen-art no-figure"') : "";
+  let etat = null;
+  actuel = creerPersonnage3d(el, posture, posesFor(posture), { decor, interactif, fixe, echec: () => {
+    // Modèle 3D indisponible (hors ligne, mémoire…) : le personnage dessiné prend le relais
+    actuel = creerDessin(el, posture, options);
+    if (etat) actuel.render(etat);
+  } });
+  actuel.render({ phase: "installation", t: 0 });
+  return { render: (st) => { etat = st; actuel.render(st); }, get el() { return actuel.el; } };
+}
+
+function creerDessin(el, posture, { background = true, aspect = 1.5 } = {}) {
   // Yoga des yeux : visage de face dont le regard suit l'exercice
   if (posture.yeux) return createEyeGuide(el, posture, { background });
   const [start, end, exhalePose] = posesFor(posture);
   // Variante « plus profonde » de la posture finale, atteinte progressivement pendant la tenue
-  const deep = {};
+  const deep = avecAttitude({}, end.a);
   for (const k in end) deep[k] = [...end[k]];
   for (const k of ["H", "N", "E1", "E2", "W1", "W2"]) deep[k] = [end[k][0] + (end.H[0] > end.P[0] ? 3 : -3) * (k === "H" ? 1 : 0.6), end[k][1] + 3.5];
 
-  const s3d = true; // rendu semi-3D (volumes, reflets, ombre portée) pour toutes les disciplines
-  const AV = AVATARS[state.avatar] || AVATARS.femme;
   const gid = "c" + (++uid3d);
-  const hl = (name, w) => (s3d ? `<path data-k="${name}H" stroke="#fff" stroke-opacity=".32" stroke-width="${w}" transform="translate(-1.3 -1.7)"/>` : "");
-  const paint = (flat, grad) => (s3d ? `url(#${gid}${grad})` : flat);
   el.innerHTML = `
-    <div class="pose-anim character${s3d ? " s3d" : ""}">
+    <div class="pose-anim character s3d">
       ${background ? zenIllustration({ ...posture, famille: "__aucune__" }).replace('class="zen-art"', 'class="zen-art no-figure"') : ""}
       <svg class="pose-figure" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Personnage illustrant ${posture.nom}">
-        ${s3d ? `<defs>
-          <filter id="${gid}ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.6" dy="3" stdDeviation="2.2" flood-color="#3d2f26" flood-opacity=".28"/></filter>
-          <filter id="${gid}blur"><feGaussianBlur stdDeviation="4"/></filter>
-          <linearGradient id="${gid}haut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${AV.haut[0]}"/><stop offset="1" stop-color="${AV.haut[1]}"/></linearGradient>
-          <linearGradient id="${gid}leg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${AV.leg[0]}"/><stop offset="1" stop-color="${AV.leg[1]}"/></linearGradient>
-          <linearGradient id="${gid}leg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${AV.leg2[0]}"/><stop offset="1" stop-color="${AV.leg2[1]}"/></linearGradient>
-          <linearGradient id="${gid}peau" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e0d0"/><stop offset="1" stop-color="#dcb39a"/></linearGradient>
-          <linearGradient id="${gid}peau2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8c6b0"/><stop offset="1" stop-color="#c99f86"/></linearGradient>
-          <radialGradient id="${gid}tete" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#fbe7da"/><stop offset="1" stop-color="#ddb39b"/></radialGradient>
-          <radialGradient id="${gid}cheveux" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#6b5446"/><stop offset="1" stop-color="#3a2c24"/></radialGradient>
-          <radialGradient id="${gid}hanche" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${AV.leg[0]}"/><stop offset="1" stop-color="${AV.leg[1]}"/></radialGradient>
+        <defs>
+          <filter id="${gid}ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.4" dy="2.4" stdDeviation="2" flood-color="#3d2f26" flood-opacity=".26"/></filter>
+          <filter id="${gid}blur" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3.2"/></filter>
           <linearGradient id="${gid}mur" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#efe6da"/><stop offset="1" stop-color="#d8cbbb"/></linearGradient>
-        </defs>` : ""}
+        </defs>
         <circle data-k="aura" r="40" fill="#fbf8f3" opacity=".25"/>
-        ${s3d ? `<ellipse data-k="shadow" ry="5" fill="#2f2a25" opacity=".22" filter="url(#${gid}blur)"/>` : ""}
-        ${s3d && posture.accessoire === "mur" ? `<rect x="224" y="12" width="14" height="148" rx="3" fill="url(#${gid}mur)"/><rect x="224" y="12" width="3" height="148" fill="#fff" opacity=".35"/>` : ""}
+        <ellipse data-k="shadow" ry="4.5" fill="#2f2a25" opacity=".3" filter="url(#${gid}blur)"/>
+        ${posture.accessoire === "mur" ? `<rect x="224" y="-30" width="14" height="190" rx="3" fill="url(#${gid}mur)"/><rect x="224" y="-30" width="3" height="190" fill="#fff" opacity=".35"/>` : ""}
         <rect data-k="mat" rx="2.5" height="5" fill="${C.tapis}" opacity=".35"/>
         ${posture.pilates ? `<g class="trails" fill="none" stroke="#fbf8f3" stroke-linecap="round" stroke-linejoin="round"><path data-k="trailW" stroke-width="3.2" stroke-opacity=".38"/><path data-k="trailF" stroke-width="3.6" stroke-opacity=".32"/><path data-k="trailH" stroke-width="3" stroke-opacity=".26"/></g>` : ""}
-        ${s3d ? `<rect data-k="matTop" rx="2.5" height="3" fill="#b5c4a5" opacity=".7"/>` : ""}
+        <rect data-k="matTop" rx="2.5" height="3" fill="#b5c4a5" opacity=".7"/>
         ${posture.chaise ? `<g class="chair" stroke-linecap="round" stroke-linejoin="round">
           <path d="M100 116L94 158M140 116L146 158M106 116L110 152" stroke="#a8927c" stroke-width="3.5" fill="none"/>
           <path d="M96 111q-6-30-2-58q2-6 8-5q5 1 5 7q-3 28 2 56z" fill="#e7ddd0" stroke="#cbbba8" stroke-width="1.5"/>
           <rect x="94" y="109" width="54" height="8" rx="4" fill="#e7ddd0" stroke="#cbbba8" stroke-width="1.5"/>
         </g>` : ""}
-        <g ${s3d ? `filter="url(#${gid}ds)"` : ""}>
-        <g stroke-linecap="round" stroke-linejoin="round" fill="none">
-          <path data-k="leg2" stroke="${paint(AV.leg2[2], "leg2")}" stroke-width="11"/>
-          <path data-k="arm2" stroke="${paint(C.peauOmbre, "peau2")}" stroke-width="7"/>
-          <circle data-k="foot2" r="4.2" fill="${paint(C.peauOmbre, "peau2")}" stroke="none"/>
-          <circle data-k="hand2" r="3.6" fill="${paint(C.peauOmbre, "peau2")}" stroke="none"/>
-          <path data-k="torso" stroke="${paint(AV.haut[2], "haut")}" stroke-width="${AV.torse}"/>
-          ${hl("torso", 5)}
-          <circle data-k="hips" r="9" fill="${paint(AV.leg[2], "hanche")}" stroke="none"/>
-          <path data-k="leg1" stroke="${paint(AV.leg[2], "leg")}" stroke-width="11.5"/>
-          ${hl("leg1", 3.5)}
-          <circle data-k="foot1" r="4.4" fill="${paint(C.peau, "peau")}" stroke="none"/>
-          <path data-k="neck" stroke="${paint(C.peau, "peau")}" stroke-width="6"/>
-          <path data-k="arm1" stroke="${paint(C.peau, "peau")}" stroke-width="7.5"/>
-          ${hl("arm1", 2.4)}
-          <circle data-k="hand1" r="3.8" fill="${paint(C.peau, "peau")}" stroke="none"/>
-          ${posture.accessoire === "sangle" ? `<path data-k="strap" stroke="#c98b6b" stroke-width="2.4" fill="none"/>` : ""}
-        </g>
-        <circle data-k="bun" r="${AV.chignon ? 6 : 0}" fill="${paint(C.cheveux, "cheveux")}"/>
-        <circle data-k="hair" r="${AV.chignon ? 12 : 11.3}" fill="${paint(C.cheveux, "cheveux")}"/>
-        <circle data-k="head" r="10.5" fill="${paint(C.peau, "tete")}"/>
-        ${s3d ? `<circle data-k="headHL" r="3.2" fill="#fff" opacity=".35"/>` : ""}
-        <circle data-k="cheek" r="2.6" fill="${C.joue}" opacity=".55"/>
-        <path data-k="eye" stroke="${C.cheveux}" stroke-width="1.4" stroke-linecap="round" fill="none"/>
-        </g>
+        <g data-k="corps" filter="url(#${gid}ds)"></g>
       </svg>
       <span class="pose-label" data-k="label"></span>
     </div>`;
@@ -284,6 +293,7 @@ export function createCharacter(el, posture, { background = true, aspect = 1.5 }
   if (w / h < aspect) w = h * aspect; else h = w / aspect;
   svg.setAttribute("viewBox", `${f1(cx - w / 2)} ${f1(y1 - h)} ${f1(w)} ${f1(h)}`);
   const k = Object.fromEntries([...svg.querySelectorAll("[data-k]")].map((n) => [n.dataset.k, n]));
+  const corps = creerCorps(k.corps, { avatar: state.avatar, id: gid, sangle: posture.accessoire === "sangle" });
   const label = el.querySelector('[data-k="label"]');
   k.mat.setAttribute("x", f1(x0 + 6)); k.mat.setAttribute("y", "158.5"); k.mat.setAttribute("width", f1(x1 - x0 - 12));
   if (k.matTop) { k.matTop.setAttribute("x", f1(x0 + 6)); k.matTop.setAttribute("y", "157.5"); k.matTop.setAttribute("width", f1(x1 - x0 - 12)); }
@@ -306,58 +316,25 @@ export function createCharacter(el, posture, { background = true, aspect = 1.5 }
     k.trailH.setAttribute("d", line("H"));
   }
 
-  function draw(j, { breath = 0.5, blink = false, aura = 0.25 } = {}) {
+  function draw(j, { breath = 0.5, yeux = false, aura = 0.25 } = {}) {
     lastJ = j;
-    // Torse courbe, cou, membres
-    const up = N2([j.N[0] - j.P[0], j.N[1] - j.P[1]]);
-    const neck = [j.N[0] + up[0] * 4, j.N[1] + up[1] * 4];
-    const mid = lerp(j.N, j.P, 0.5);
-    const per = [-up[1], up[0]];
-    const chest = (breath - 0.5) * 2.2; // la poitrine s'ouvre à l'inspiration
-    const c = [mid[0] + per[0] * (4 + chest), mid[1] + per[1] * (4 + chest)];
-    k.torso.setAttribute("d", `M${f1(j.N[0])} ${f1(j.N[1])}Q${f1(c[0])} ${f1(c[1])} ${f1(j.P[0])} ${f1(j.P[1])}`);
-    k.torso.setAttribute("stroke-width", f1(AV.torse + chest * 0.8));
-    k.neck.setAttribute("d", seg(neck, lerp(neck, j.H, 0.55)));
-    k.leg1.setAttribute("d", seg(j.P, j.K1, j.F1));
-    k.leg2.setAttribute("d", seg(j.P, j.K2, j.F2));
-    k.arm1.setAttribute("d", seg(j.N, j.E1, j.W1));
-    k.arm2.setAttribute("d", seg(j.N, j.E2, j.W2));
-    if (s3d) {
-      for (const n of ["torso", "leg1", "arm1"]) k[n + "H"].setAttribute("d", k[n].getAttribute("d"));
-      // Ombre portée au sol : suit le centre du corps
-      const xsj = Object.values(j).map((q) => q[0]);
-      const minX = Math.min(...xsj), maxX = Math.max(...xsj);
-      k.shadow.setAttribute("cx", f1((minX + maxX) / 2));
-      k.shadow.setAttribute("cy", "160");
-      k.shadow.setAttribute("rx", f1((maxX - minX) / 2 + 8));
-    }
-    if (k.strap) k.strap.setAttribute("d", `M${f1(j.W1[0])} ${f1(j.W1[1])}L${f1(j.F1[0])} ${f1(j.F1[1] - 2)}L${f1(j.W2[0])} ${f1(j.W2[1])}`);
-    const at = (n, q) => { n.setAttribute("cx", f1(q[0])); n.setAttribute("cy", f1(q[1])); };
-    at(k.hips, j.P); at(k.foot1, j.F1); at(k.foot2, j.F2); at(k.hand1, j.W1); at(k.hand2, j.W2); at(k.head, j.H);
-    // Orientation du visage : perpendiculaire au cou, du côté des jambes
-    const hd = N2([j.H[0] - j.N[0], j.H[1] - j.N[1]]);
-    const legs = [j.F1[0] - j.P[0], j.F1[1] - j.P[1] - 0.3 * Math.hypot(j.F1[0] - j.P[0], j.F1[1] - j.P[1])];
-    let face = [hd[1], -hd[0]];
-    if (face[0] * legs[0] + face[1] * legs[1] < 0) face = [-face[0], -face[1]];
-    at(k.bun, [j.H[0] - face[0] * 10 + hd[0] * 3, j.H[1] - face[1] * 10 + hd[1] * 3]);
-    // Cheveux : disque légèrement décalé vers l'arrière, le visage le recouvre en croissant
-    at(k.hair, [j.H[0] - face[0] * 2.6 - hd[0] * 1.2, j.H[1] - face[1] * 2.6 - hd[1] * 1.2]);
-    at(k.head, [j.H[0] + face[0] * 1.6, j.H[1] + face[1] * 1.6]);
-    if (k.headHL) at(k.headHL, [j.H[0] + face[0] * 1.6 - 3.5, j.H[1] + face[1] * 1.6 - 4]);
-    // Visage : œil fermé (sérénité) ; clignement = trait plus fin
-    const eye = [j.H[0] + face[0] * 6 + hd[0] * 2, j.H[1] + face[1] * 6 + hd[1] * 2];
-    const side = [-hd[0] * 2.6, -hd[1] * 2.6];
-    k.eye.setAttribute("d", blink ? seg([eye[0] + side[0], eye[1] + side[1]], [eye[0] - side[0], eye[1] - side[1]])
-      : `M${f1(eye[0] + side[0])} ${f1(eye[1] + side[1])}Q${f1(eye[0] + face[0] * 1.6)} ${f1(eye[1] + face[1] * 1.6)} ${f1(eye[0] - side[0])} ${f1(eye[1] - side[1])}`);
-    at(k.cheek, [j.H[0] + face[0] * 6 - hd[0] * 3.5, j.H[1] + face[1] * 6 - hd[1] * 3.5]);
+    corps(j, { souffle: breath, yeux, tour: j.a[0], courbe: j.a[1] });
+    // Ombre portée au sol : suit le centre du corps
+    const xsj = Object.values(j).map((q) => q[0]);
+    const minX = Math.min(...xsj), maxX = Math.max(...xsj);
+    k.shadow.setAttribute("cx", f1((minX + maxX) / 2));
+    k.shadow.setAttribute("cy", "160");
+    k.shadow.setAttribute("rx", f1((maxX - minX) / 2 + 8));
     // Aura de respiration autour du buste
-    at(k.aura, mid);
+    const mid = lerp(j.N, j.P, 0.5);
+    k.aura.setAttribute("cx", f1(mid[0]));
+    k.aura.setAttribute("cy", f1(mid[1]));
     k.aura.setAttribute("r", f1(30 + breath * 14));
     k.aura.setAttribute("opacity", aura.toFixed(2));
   }
 
   const breatheOn = (pose, b, amp = 1) => {
-    const o = { ...pose };
+    const o = avecAttitude({ ...pose }, pose.a);
     const lift = (b - 0.5) * 2.6 * amp;
     for (const q of ["H", "N", "E1", "E2"]) o[q] = [pose[q][0], pose[q][1] - lift];
     return o;
@@ -372,22 +349,22 @@ export function createCharacter(el, posture, { background = true, aspect = 1.5 }
     updateTrails(st.t || 0);
   }
   function renderInner({ phase, t = 0, length = 0, breath = null, inhale = null }) {
-    const blink = phase !== "fin" && t % 6200 > 6050;
+    const yeux = t % 4200 < 4060; // regard ouvert pendant les déplacements (avec clignements), yeux clos dans la tenue
     if (phase === "installation") {
       const T0 = 1400, T1 = 4600;
-      if (t < T0) { draw(start, { breath: softBreath(t), blink }); setLabel("Je m'installe"); }
-      else if (t < T0 + T1) { draw(mix(start, end, ease((t - T0) / T1)), { breath: 0.5, blink }); setLabel("J'entre doucement"); }
-      else { const b = softBreath(t); draw(breatheOn(end, b, 0.6), { breath: b, blink, aura: 0.2 + b * 0.1 }); setLabel("Je trouve mon confort"); }
+      if (t < T0) { draw(start, { breath: softBreath(t), yeux }); setLabel("Je m'installe"); }
+      else if (t < T0 + T1) { draw(mix(start, end, ease((t - T0) / T1)), { breath: 0.5, yeux }); setLabel("J'entre doucement"); }
+      else { const b = softBreath(t); draw(breatheOn(end, b, 0.6), { breath: b, yeux, aura: 0.2 + b * 0.1 }); setLabel("Je trouve mon confort"); }
     } else if (phase === "tenue") {
       const b = breath ?? softBreath(t);
       const melt = length ? ease(Math.min(1, t / length)) : 0; // on « fond » peu à peu dans la posture
       // Mouvement rythmé (chaise) : la posture « expiration » et la posture « inspiration » alternent avec le souffle
       const held = exhalePose ? mix(exhalePose, end, b) : mix(end, deep, melt);
-      draw(breatheOn(held, b, exhalePose ? 0.4 : 1.3), { breath: b, blink, aura: 0.18 + b * 0.22 });
+      draw(breatheOn(held, b, exhalePose ? 0.4 : 1.3), { breath: b, aura: 0.18 + b * 0.22 });
       setLabel((inhale ?? b > 0.5) ? "J'inspire…" : "J'expire…");
     } else if (phase === "sortie") {
       const T1 = 4200;
-      if (t < T1) { draw(mix(end, start, ease(t / T1)), { breath: 0.5 }); setLabel("Je sors en douceur"); }
+      if (t < T1) { draw(mix(end, start, ease(t / T1)), { breath: 0.5, yeux }); setLabel("Je sors en douceur"); }
       else { const b = softBreath(t); draw(breatheOn(start, b, 0.5), { breath: b, aura: 0.25 }); setLabel("Je ressens"); }
     } else {
       const b = softBreath(t);
@@ -402,14 +379,17 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Animation autonome (fiche posture) : le personnage enchaîne entrée, tenue et sortie en boucle.
 // Renvoie une fonction d'arrêt.
-export function mountPoseAnimation(el, posture, { mode = "boucle", breath = null } = {}) {
-  const ch = createCharacter(el, posture);
+export function mountPoseAnimation(el, posture, { mode = "boucle", breath = null, interactif = false } = {}) {
+  const ch = createCharacter(el, posture, { interactif });
   if (reduced()) { ch.render({ phase: "tenue", t: 0, breath: 0.5 }); return () => {}; }
   const D = { installation: 7500, tenue: 7000, sortie: 5200 };
   const order = ["installation", "tenue", "sortie"];
   const total = D.installation + D.tenue + D.sortie;
-  let raf, t0 = performance.now();
+  let raf, t0 = performance.now(), vu = 0;
   const frame = (now) => {
+    raf = requestAnimationFrame(frame);
+    if (now - vu < 30) return; // gestes lents : 30 images par seconde suffisent et ménagent la batterie
+    vu = now;
     const t = now - t0;
     if (mode === "tenue") ch.render({ phase: "tenue", t, length: 0, breath: breath ? breath() : null });
     else {
@@ -417,7 +397,6 @@ export function mountPoseAnimation(el, posture, { mode = "boucle", breath = null
       for (const o of order) { if (r < D[o]) { ph = o; break; } r -= D[o]; }
       ch.render({ phase: ph, t: r, length: ph === "tenue" ? 0 : D[ph] });
     }
-    raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
   const io = "IntersectionObserver" in window ? new IntersectionObserver(([e]) => {

@@ -1,4 +1,5 @@
 // Petites aides d'interface partagées
+import { musclesDe, nomsMuscles } from "./data/muscles.js";
 export const esc = (s = "") =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -29,6 +30,7 @@ const ICONS = {
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  camera: '<path d="M4 8.500h3.200L9 6h6l1.800 2.500H20V18.500H4z"/><circle cx="12" cy="13.200" r="3.200"/>',
   listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H4zM17 14h3v5h-3z"/>',
 };
 export const icon = (name) =>
@@ -124,4 +126,11 @@ export function installImageFallbacks(root = document) {
   };
   new MutationObserver(() => document.querySelectorAll("img.pfig-photo:not(.loaded)").forEach(settle))
     .observe(document.body, { childList: true, subtree: true });
+}
+
+// Légende des muscles colorés sur le coach : ambre = étirés, bleu = au travail
+export function legendeMuscles(p) {
+  const { etire, travail } = musclesDe(p), a = nomsMuscles(etire), b = nomsMuscles(travail);
+  const ligne = (cls, titre, l) => (l.length ? `<span class="lm ${cls}"><i aria-hidden="true"></i><span><b>${titre}</b> ${esc(l.join(", "))}</span></span>` : "");
+  return a.length + b.length ? ligne("etire", "Étirés :", a) + ligne("travail", "Au travail :", b) : "";
 }

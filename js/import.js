@@ -138,8 +138,9 @@ export async function importFiles(files, onLog = () => {}) {
 }
 
 // Import / export manuel (JSON) — utile sans clé API ou pour partager une bibliothèque
-export function importJSON(text) {
-  const book = normalise(JSON.parse(text));
+export function importJSON(data) {
+  if (!Array.isArray(data?.postures) || !data.postures.length) throw new Error("Aucune posture dans ce fichier");
+  const book = normalise(data);
   state.livres.push(book);
   save();
   return book;

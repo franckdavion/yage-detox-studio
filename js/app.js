@@ -3,10 +3,11 @@ import { CONTRAINTES, MOMENTS, THEMES, PRINCIPES } from "./data/yin-yoga.js";
 import {
   state, save, books, allPostures, getPosture, allProgrammes,
   toggleContrainte, warningsFor, matchedAdaptations, inSeance, toggleSeance, BUILTIN_BOOKS,
-  savedSeances, getSeance, saveSeance, deleteSeance, duplicateSeance, editSeance, seanceEntries,
+  exportData, restoreData, isBackup, savedSeances, getSeance, saveSeance, deleteSeance, duplicateSeance, editSeance, seanceEntries,
 } from "./store.js";
-import { esc, icon, toast, minutes, postureFigure, installImageFallbacks } from "./ui.js";
+import { esc, icon, toast, minutes, postureFigure, installImageFallbacks, legendeMuscles } from "./ui.js";
 import { openPlayer, closePlayer } from "./player.js";
+import { cameraPour } from "./camera.js";
 import { mountPoseAnimation, createCharacter, POSES } from "./animation.js";
 import { verifierEtirements } from "./data/modele-etirement.js";
 import { ZONES as ZONES_ETIR, POSTURES_ETIREMENTS } from "./data/etirements.js";
@@ -16,10 +17,11 @@ import { videoFor } from "./data/videos.js";
 const ZONES = { ...ZONES_ETIR, ...CATEGORIES_PILATES };
 const ZONES_PAR_LIVRE = { etirements: ZONES_ETIR, pilates: CATEGORIES_PILATES };
 import { speak, stopSpeaking, ttsSupported, frenchVoices } from "./tts.js";
-import { generate, totalSeconds } from "./sequences.js";
+import { composer, totalSeconds } from "./sequences.js";
+import { OBJECTIFS } from "./data/objectifs.js";
 import { importFiles, importJSON, removeBook } from "./import.js";
 
-export const APP_VERSION = "20 · pompes 3D";
+export const APP_VERSION = "23 · coach 3D, muscles et caméra";
 // Contrôle au démarrage : chaque étirement respecte le modèle (console du navigateur)
 verifierEtirements(POSTURES_ETIREMENTS, POSES);
 const view = document.getElementById("view");
@@ -111,6 +113,7 @@ function renderHub() {
         </a>`;
       }).join("")}
     </section>
+    <section class="section"><a class="card glass sur-mesure-lien" href="#/seances"><span aria-hidden="true">✨</span><span><b>Ma séance sur mesure</b><small class="muted">Choisis un objectif, ton niveau et ta durée : le coach compose ta séance.</small></span>${icon("back")}</a></section>
     ${savedSeances().length ? `<section class="section">
       <div class="section-head"><h2>Mes séances</h2><a class="muted" href="#/mes-seances">Tout voir</a></div>
       <div class="filters">${savedSeances().slice(0, 6).map((s) => `<button class="chip saved-chip" data-play-saved="${s.id}">${icon("play")} ${esc(s.nom)}</button>`).join("")}</div>
@@ -150,7 +153,7 @@ function postureCard(p) {
 function cardVisual(p) {
   const vid = videoFor(p, state.avatar);
   if (vid) return `<div class="pfig card-art card-video" data-char-fallback="${esc(p.id)}"><video src="${esc(vid.src)}" style="object-position:${esc(vid.cadrage)}" loop muted playsinline preload="metadata" aria-hidden="true"></video><span class="video-badge">Vidéo</span></div>`;
-  return (p.etirement || p.pilates) && !p.image ? `<div class="pfig card-art" data-char="${esc(p.id)}"></div>` : postureFigure(p, { cls: "card-art" });
+  return (p.etirement || p.pilates || p.chaise) && !p.image ? `<div class="pfig card-art" data-char="${esc(p.id)}"></div>` : postureFigure(p, { cls: "card-art" });
 }
 
 // Les vidéos des cartes ne tournent que lorsqu'elles sont visibles (batterie) ; en cas d'échec, le personnage revient
@@ -167,7 +170,7 @@ function activateCardVideos(root) {
       if (!box || !p) return;
       box.classList.remove("card-video");
       box.innerHTML = "";
-      createCharacter(box, p).render({ phase: "tenue", t: 0, breath: 0.5 });
+      createCharacter(box, p, { fixe: true }).render({ phase: "tenue", t: 0, breath: 0.5 });
     }, { once: true });
     io ? io.observe(v) : v.play().catch(() => {});
   }
@@ -197,7 +200,7 @@ function renderCatalogue(disc = "yoga") {
     </section>
 
     <section class="section">
-      <input class="search" type="search" placeholder="Rechercher dans ${esc(d.titre)}…" value="${esc(filters.q)}" id="q" />
+      <input class="search" type="search" aria-label="Rechercher dans ${esc(d.titre)}" placeholder="Rechercher dans ${esc(d.titre)}…" value="${esc(filters.q)}" id="q" />
       ${disc === "yoga" ? `
         ${yogaBooks.length > 1 ? `<div class="filters" style="margin-top:12px">${chip("livre", "", "Toutes les méthodes", !filters.livre)}${yogaBooks.map((b) => chip("livre", b.id, `${ICON_LIVRE[b.style] || "📖"} ${b.titre}`, filters.livre === b.id)).join("")}</div>` : ""}
         <div class="filters" style="margin-top:8px">
@@ -234,6 +237,8 @@ function onCatalogueClick(e) {
   handleCommon(e);
 }
 
+const sansAccent = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe");
+
 function matches(p) {
   if (disciplineOf(p) !== filters.discipline) return false;
   if (filters.moment && !p.moments?.includes(filters.moment)) return false;
@@ -242,8 +247,9 @@ function matches(p) {
   if (filters.zone && p.zone !== filters.zone) return false;
   if (filters.adapte && warningsFor(p).length) return false;
   if (filters.q) {
-    const hay = [p.nom, p.sanskrit, p.famille, ...(p.meridiens || []), ...Object.values(p.bienfaits || {}).flat()].join(" ").toLowerCase();
-    if (!filters.q.toLowerCase().split(/\s+/).every((w) => hay.includes(w))) return false;
+    const hay = [p.nom, p.sanskrit, p.famille, ...(p.meridiens || []), ...Object.values(p.bienfaits || {}).flat()].join(" ");
+    const texte = sansAccent(hay);
+    if (!sansAccent(filters.q).split(/\s+/).every((w) => texte.includes(w))) return false;
   }
   return true;
 }
@@ -273,7 +279,7 @@ function renderResults() {
   // Étirements et Pilates : illustration semi-3D du personnage dans la posture finale
   box.querySelectorAll("[data-char]").forEach((el) => {
     const p = getPosture(el.dataset.char);
-    if (p) createCharacter(el, p).render({ phase: "tenue", t: 0, breath: 0.5 });
+    if (p) createCharacter(el, p, { fixe: true }).render({ phase: "tenue", t: 0, breath: 0.5 });
   });
 }
 
@@ -355,6 +361,7 @@ function renderPosture(id) {
       <section class="panel glass">
         <h2>Optimisation</h2>
         <div class="cues">${(p.optimisation || []).map((o) => `<div class="cue">${esc(o)}</div>`).join("") || '<p class="muted">—</p>'}</div>
+        ${legendeMuscles(p) ? `<h3 style="margin-top:18px">Muscles sollicités</h3>${legendeMuscles(p)}` : ""}
       </section>
     </div>
 
@@ -384,11 +391,12 @@ function renderPosture(id) {
 
     <div class="sticky-actions glass">
       <button class="btn" id="practice">${icon("play")} Pratiquer</button>
+      ${cameraPour(p) ? `<button class="btn ghost" id="corriger">${icon("camera")} Me corriger</button>` : ""}
       <button class="btn ghost" data-add="${esc(p.id)}">${inSeance(p.id) ? "Retirer de ma séance" : "Ajouter à ma séance"}</button>
     </div>`;
 
   stopViewAnims.forEach((f) => f());
-  stopViewAnims = [mountPoseAnimation(view.querySelector("#entry-anim"), p, { mode: "boucle" })];
+  stopViewAnims = [mountPoseAnimation(view.querySelector("#entry-anim"), p, { mode: "boucle", interactif: true })];
   // Boucle vidéo de l'exercice en image principale, sinon le personnage animé (postures sans photo)
   const heroVid = videoFor(p, state.avatar);
   const heroSlot = view.querySelector(".hero-art");
@@ -397,11 +405,12 @@ function renderPosture(id) {
     heroSlot.innerHTML = `<video src="${esc(heroVid.src)}" style="object-position:${esc(heroVid.cadrage)}" autoplay loop muted playsinline preload="auto" aria-label="Démonstration vidéo : ${esc(p.nom)}"></video>`;
     heroSlot.querySelector("video").addEventListener("error", () => {
       heroSlot.classList.remove("hero-video");
-      stopViewAnims.push(mountPoseAnimation(heroSlot, p, { mode: "boucle" }));
+      stopViewAnims.push(mountPoseAnimation(heroSlot, p, { mode: "boucle", interactif: true }));
     }, { once: true });
     view.querySelector(".hero-switch")?.setAttribute("hidden", "");
-  } else if (!p.image) stopViewAnims.push(mountPoseAnimation(heroSlot, p, { mode: "boucle" }));
+  } else if (!p.image) stopViewAnims.push(mountPoseAnimation(heroSlot, p, { mode: "boucle", interactif: true }));
   view.querySelector("#practice").onclick = () => openPlayer([{ posture: p, duree: p.duree }], { titre: "Pratique libre" });
+  view.querySelector("#corriger")?.addEventListener("click", () => openPlayer([{ posture: p, duree: p.duree }], { titre: "Pratique libre", camera: true }));
   view.querySelector("#listen")?.addEventListener("click", () => {
     stopSpeaking();
     speak([p.nom, ...(p.entree || []), ...matchedAdaptations(p).map(([, t]) => "Pour toi : " + t)], { force: true });
@@ -415,7 +424,7 @@ function renderPosture(id) {
       wrap.querySelectorAll("[data-hero]").forEach((b) => b.setAttribute("aria-pressed", b === hs));
       const slot = wrap.querySelector(".hero-art");
       if (hs.dataset.hero === "anim") {
-        stopViewAnims.push(mountPoseAnimation(slot, p, { mode: "boucle" }));
+        stopViewAnims.push(mountPoseAnimation(slot, p, { mode: "boucle", interactif: true }));
       } else {
         slot.outerHTML = postureFigure(p, { cls: "hero-art" });
       }
@@ -427,13 +436,73 @@ function renderPosture(id) {
 }
 
 // ---------- Séances ----------
+// Durées proposées : secondes pour les étirements, minutes pour les tenues longues ; la durée actuelle y figure toujours
+const dureesPour = ({ posture, duree }) =>
+  [...new Set([...(posture.duree < 120 ? [20, 30, 45, 60, 90, 120] : [60, 120, 180, 240, 300, 420, 600]), duree])].sort((a, b) => a - b);
+
+// ---------- Séance sur mesure : objectif, niveau, durée ----------
+let proposition = null; // séance proposée, gardée tant que les choix ne changent pas
+const dureeTexte = (e) => e.posture.mode === "flux" ? (e.posture.cycle ? `${e.posture.repetitions || 5} rép.` : `${e.posture.respirations || 5} souffles`) : e.duree < 60 ? `${e.duree} s` : e.duree % 60 ? `${Math.floor(e.duree / 60)} min ${e.duree % 60}` : `${e.duree / 60} min`;
+
+function renderSurMesure(el) {
+  const c = state.surMesure;
+  if (!OBJECTIFS[c.objectif]) c.objectif = "dos";
+  const o = OBJECTIFS[c.objectif];
+  if (!o.durees.includes(c.minutes)) c.minutes = o.durees.filter((d) => d <= c.minutes).pop() || o.durees[0];
+  const puces = (cle, liste) => liste.map(([v, t]) => `<button class="chip" data-choix="${cle}" data-v="${v}" aria-pressed="${String(c[cle]) === String(v)}">${t}</button>`).join("");
+  el.innerHTML = `
+    <div role="group" aria-label="Objectif">
+      <span class="eyebrow">Ton objectif</span>
+      <div class="objectifs">${Object.entries(OBJECTIFS).map(([k, x]) => `<button class="objectif" data-choix="objectif" data-v="${k}" aria-pressed="${k === c.objectif}"><span class="emo" aria-hidden="true">${x.emoji}</span><b>${esc(x.titre)}</b><small>${esc(x.sous)}</small></button>`).join("")}</div>
+    </div>
+    <div class="choix" role="group" aria-label="Niveau"><span class="eyebrow">Ton niveau</span><div class="filters">${puces("niveau", Object.entries(NIVEAUX))}</div></div>
+    <div class="choix" role="group" aria-label="Durée"><span class="eyebrow">Ta durée</span><div class="filters">${puces("minutes", o.durees.map((d) => [d, `${d} min`]))}</div></div>
+    ${state.contraintes.length ? `<p class="muted" style="font-size:.85rem;margin-top:14px">Les postures déconseillées pour ton profil (${esc(state.contraintes.map(label).join(", "))}) sont écartées.</p>` : ""}
+    <div class="row" style="margin-top:18px"><button class="btn terra" data-composer>${proposition ? "Proposer une autre séance" : "Composer ma séance"}</button></div>
+    ${proposition ? `<div class="proposition" id="proposition" aria-live="polite">
+      <div class="section-head"><h2>${o.emoji} ${esc(o.titre)}</h2><span class="muted">${minutes(totalSeconds(proposition))} environ</span></div>
+      ${proposition.length ? `<ol>${proposition.map((e, i) => `<li><span class="num">${i + 1}</span><a href="#/posture/${encodeURIComponent(e.posture.id)}">${esc(e.posture.nom)}<small>${esc(e.posture.famille || "")}</small></a><span class="d">${dureeTexte(e)}${e.posture.cotes ? " par côté" : ""}</span></li>`).join("")}</ol>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" data-lancer>${icon("play")} Commencer</button>
+        <button class="btn ghost" data-ajuster>${icon("edit")} Ajuster ou enregistrer</button>
+      </div>` : `<p class="muted">Aucune posture ne convient à ces choix et à ton profil. Essaie un autre objectif.</p>`}
+    </div>` : ""}`;
+  const titre = `${o.titre} · ${c.minutes} min`;
+  el.onclick = (e) => {
+    const b = e.target.closest("[data-choix]");
+    if (b) {
+      const { choix, v } = b.dataset;
+      c[choix] = choix === "minutes" ? +v : v;
+      proposition = null;
+      save();
+      renderSurMesure(el);
+      el.querySelector(`[data-choix="${choix}"][data-v="${v}"]`)?.focus({ preventScroll: true });
+    } else if (e.target.closest("[data-composer]")) {
+      proposition = composer(c);
+      renderSurMesure(el);
+      el.querySelector("#proposition").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else if (e.target.closest("[data-lancer]")) openPlayer(proposition, { titre });
+    else if (e.target.closest("[data-ajuster]")) {
+      state.maSeance = proposition.map((x) => ({ id: x.posture.id, duree: x.duree }));
+      state.edition = null;
+      save();
+      sessionStorage.setItem("yds.scrollBuilder", "1");
+      renderSeances();
+      const nom = view.querySelector("#seance-nom");
+      if (nom) nom.value = titre;
+    }
+  };
+}
+
 function renderSeances() {
   const mine = state.maSeance.map((s) => ({ posture: getPosture(s.id), duree: s.duree })).filter((e) => e.posture);
   view.innerHTML = `
     <section class="section">
-      <span class="eyebrow">Programmes</span>
-      <h1 style="margin-top:4px">Séances guidées</h1>
+      <span class="eyebrow">Sur mesure</span>
+      <h1 style="margin-top:4px">Quelle séance aujourd'hui ?</h1>
     </section>
+    <section class="section glass panel" id="sur-mesure"></section>
+    <section class="section"><span class="eyebrow">Programmes</span><h2 style="margin-top:4px">Séances guidées</h2></section>
     ${Object.entries(DISCIPLINES).map(([dk, d]) => {
       const progs = programmesOf(dk);
       if (!progs.length) return "";
@@ -447,26 +516,12 @@ function renderSeances() {
           <h3>${esc(pr.titre)}</h3>
           <p class="muted" style="font-size:.9rem">${esc(pr.description)}</p>
           <div class="dots">${entries.map((e) => `<span${warningsFor(e.posture).length ? ' style="color:var(--warn)"' : ""}>${esc(e.posture.nom)}</span>`).join("")}</div>
-          ${flagged.length ? `<p style="font-size:.8rem;color:var(--warn)">${flagged.length} posture(s) déconseillée(s) pour ton profil : génère plutôt une séance adaptée.</p>` : ""}
+          ${flagged.length ? `<p style="font-size:.8rem;color:var(--warn)">${flagged.length} posture(s) déconseillée(s) pour ton profil : compose plutôt une séance sur mesure.</p>` : ""}
           <div class="row" style="margin-top:6px"><button class="btn small" data-play-prog="${pr.id}">${icon("play")} ${minutes(totalSeconds(entries))}</button></div>
         </div>`;
       }).join("")}</div>
       </section>`;
     }).join("")}
-
-    <section class="section glass panel">
-      <h2>Générer une séance adaptée</h2>
-      <p class="muted" style="font-size:.9rem">Construite selon le thème, la durée et les contraintes de ton profil, du moment d'ancrage jusqu'à Savasana.</p>
-      <div class="detail-grid" style="grid-template-columns:1fr 1fr;margin-top:0">
-        <div class="form-row"><label for="g-theme">Thème</label>
-          <select id="g-theme"><option value="">Équilibrée</option>${Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.emoji} ${t.label}</option>`).join("")}</select></div>
-        <div class="form-row"><label for="g-style">Style</label>
-          <select id="g-style">${books().map((b) => `<option value="${esc(b.style)}">${esc(b.titre)}</option>`).join("")}</select></div>
-        <div class="form-row"><label for="g-min">Durée</label>
-          <select id="g-min">${[5, 10, 20, 30, 45, 60, 75].map((m) => `<option ${m === 45 ? "selected" : ""}>${m}</option>`).join("")}</select></div>
-      </div>
-      <div class="row" style="margin-top:14px"><button class="btn terra" id="gen">Générer dans « Ma séance »</button></div>
-    </section>
 
     <section class="section glass panel" id="builder">
       <div class="section-head"><h2>${state.edition ? "Modifier ma séance" : "Créer ma séance"}</h2><span class="muted">${mine.length ? minutes(totalSeconds(mine)) : ""}</span></div>
@@ -476,7 +531,7 @@ function renderSeances() {
           <div><strong>${esc(e.posture.nom)}</strong>${e.posture.cotes ? ' <span class="muted">· 2 côtés</span>' : ""}
             ${warningsFor(e.posture).length ? ' <span class="tag warn">à adapter</span>' : ""}</div>
           <div class="tools">
-            ${e.posture.mode === "flux" ? "" : `<select data-dur="${i}" aria-label="Durée">${[60, 120, 180, 240, 300, 420, 600].map((s) => `<option value="${s}" ${s === e.duree ? "selected" : ""}>${s / 60} min</option>`).join("")}</select>`}
+            ${e.posture.mode === "flux" ? "" : `<select data-dur="${i}" aria-label="Durée">${dureesPour(e).map((s) => `<option value="${s}" ${s === e.duree ? "selected" : ""}>${s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60}` : `${s / 60} min`}</option>`).join("")}</select>`}
             <button data-move="${i}" data-dir="-1" aria-label="Monter">${icon("up")}</button>
             <button data-move="${i}" data-dir="1" aria-label="Descendre">${icon("down")}</button>
             <button data-del="${i}" aria-label="Retirer">${icon("trash")}</button>
@@ -494,7 +549,7 @@ function renderSeances() {
           <button class="btn ghost" id="play-mine">${icon("play")} Lancer sans enregistrer</button>
           <button class="btn ghost small" id="clear-mine">${state.edition ? "Annuler la modification" : "Vider"}</button>
         </div>`
-      : `<p class="muted">Ajoute des postures depuis la bibliothèque avec le bouton +, ou génère une séance ci-dessus.</p>`}
+      : `<p class="muted">Ajoute des postures depuis la bibliothèque avec le bouton +, ou compose une séance sur mesure en haut de la page.</p>`}
     </section>`;
 
   view.onclick = (e) => {
@@ -511,13 +566,7 @@ function renderSeances() {
     const d = e.target.closest("[data-dur]");
     if (d) { state.maSeance[+d.dataset.dur].duree = +d.value; save(); renderSeances(); }
   };
-  view.querySelector("#gen").onclick = () => {
-    const seq = generate({ theme: view.querySelector("#g-theme").value, minutes: +view.querySelector("#g-min").value, style: view.querySelector("#g-style").value });
-    state.maSeance = seq.map((e) => ({ id: e.posture.id, duree: e.duree }));
-    save();
-    renderSeances();
-    toast(`Séance de ${seq.length} postures générée`);
-  };
+  renderSurMesure(view.querySelector("#sur-mesure"));
   view.querySelector("#play-mine")?.addEventListener("click", () => openPlayer(mine, { titre: state.edition?.nom || "Ma séance" }));
   view.querySelector("#clear-mine")?.addEventListener("click", () => { state.maSeance = []; state.edition = null; save(); renderSeances(); });
   const nomInput = view.querySelector("#seance-nom");
@@ -656,14 +705,21 @@ function renderImport() {
   ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
   drop.addEventListener("drop", (e) => run(e.dataTransfer.files));
   view.querySelector("#json").onchange = async (e) => {
-    try { const b = importJSON(await e.target.files[0].text()); toast(`${b.postures.length} postures ajoutées`); renderImport(); }
-    catch (err) { toast("JSON invalide"); }
+    try {
+      const data = JSON.parse(await e.target.files[0].text());
+      if (isBackup(data)) toast(messageRestauration(restoreData(data)));
+      else toast(`${importJSON(data).postures.length} postures ajoutées`);
+      renderImport();
+    } catch (err) { toast(err instanceof SyntaxError ? "JSON invalide" : err.message); }
   };
   view.onclick = (e) => {
     const rm = e.target.closest("[data-rm]");
     if (rm && confirm("Supprimer ce livre de ta bibliothèque ?")) { removeBook(rm.dataset.rm); renderImport(); }
   };
 }
+
+const messageRestauration = ({ seances, livres }) =>
+  seances || livres ? `Restauré : ${seances} séance(s), ${livres} livre(s)` : "Sauvegarde déjà à jour";
 
 // ---------- Profil ----------
 function renderProfil() {
@@ -685,7 +741,7 @@ function renderProfil() {
         <select id="v-voice"><option value="">Automatique</option>${voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === state.voix.voiceURI ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></div>
       <div class="form-row"><label for="v-rate">Vitesse de lecture : <span id="v-rate-l">${state.voix.vitesse}</span></label>
         <input type="range" id="v-rate" min="0.7" max="1.2" step="0.02" value="${state.voix.vitesse}"/></div>
-      <div class="detail-grid" style="grid-template-columns:1fr 1fr;margin-top:0">
+      <div class="form-grid">
         <div class="form-row"><label for="b-in">Inspiration (s)</label><input type="number" id="b-in" min="2" max="10" value="${state.souffle.inspire}"/></div>
         <div class="form-row"><label for="b-out">Expiration (s)</label><input type="number" id="b-out" min="2" max="14" value="${state.souffle.expire}"/></div>
       </div>
@@ -702,7 +758,9 @@ function renderProfil() {
     <section class="section glass panel">
       <h2>Données</h2>
       <p class="muted" style="font-size:.85rem;margin-bottom:10px">Version de l'application : ${APP_VERSION}</p>
-      <div class="row"><button class="btn ghost small" id="export">Exporter ma bibliothèque (JSON)</button></div>
+      <div class="row"><button class="btn ghost small" id="export">Exporter mes données (JSON)</button>
+        <label class="btn ghost small" for="restore" tabindex="0">Restaurer une sauvegarde</label><input type="file" id="restore" class="visually-hidden" accept="application/json,.json" /></div>
+      <p class="muted" style="font-size:.85rem;margin-top:10px">Contient tes séances, tes livres importés et tes contraintes. Ta clé API n'y figure jamais.</p>
     </section>`;
 
   view.onclick = (e) => {
@@ -718,8 +776,12 @@ function renderProfil() {
   bind("#ia-key", (t) => (state.ia.cle = t.value.trim()));
   bind("#ia-model", (t) => (state.ia.modele = t.value.trim() || "claude-sonnet-5-5"));
   view.querySelector("#v-test").onclick = () => { stopSpeaking(); speak("Inspire profondément… et expire longuement.", { force: true }); };
+  view.querySelector("#restore").onchange = async (e) => {
+    try { const r = restoreData(JSON.parse(await e.target.files[0].text())); toast(messageRestauration(r)); renderProfil(); }
+    catch { toast("Sauvegarde illisible"); }
+  };
   view.querySelector("#export").onclick = () => {
-    const blob = new Blob([JSON.stringify({ livres: state.livres, maSeance: state.maSeance, contraintes: state.contraintes }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(exportData(), null, 2)], { type: "application/json" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "yoga-detox-studio.json" });
     a.click();
   };

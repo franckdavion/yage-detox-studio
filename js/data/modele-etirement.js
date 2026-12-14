@@ -116,6 +116,7 @@ export function defineEtirement(spec) {
     souffle: personnage.expiration ? "alterne" : undefined,
     cotes: !!minuteur.cotes,
     // Facultatif
+    muscles: spec.muscles,
     adaptations: spec.adaptations || {},
     eviter: spec.eviter || [],
     contreIndications: [...PRECAUTIONS_COMMUNES, ...(spec.precautions || [])],

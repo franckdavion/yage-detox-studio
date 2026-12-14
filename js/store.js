@@ -15,7 +15,9 @@ const defaults = {
   ia: { cle: "", modele: "claude-sonnet-5-5" },
   lecteurVisuel: "personnage", // "personnage" | "photo"
   avatar: "femme",           // "femme" | "homme" (personnage du lecteur)
+  muscles: true,            // colorer les muscles étirés ou au travail sur le coach
   vitesseLecture: 1,        // 0.75 | 1 | 1.25 | 1.5 (tempo du lecteur)
+  surMesure: { objectif: "dos", niveau: "debutant", minutes: 15 }, // derniers choix du générateur
   seancesPerso: [],         // séances enregistrées : { id, nom, postures: [{ id, duree }], creeLe, modifieLe }
   edition: null,            // séance en cours de modification dans le créateur : { id, nom }
 };
@@ -37,6 +39,31 @@ export function save() {
   } catch (e) {
     console.warn("Sauvegarde impossible", e);
   }
+}
+
+// --- Sauvegarde / restauration (fichier JSON). La clé API n'est jamais exportée. ---
+export function exportData() {
+  const { livres, seancesPerso, maSeance, contraintes } = state;
+  return { type: "yoga-detox-studio", livres, seancesPerso, maSeance, contraintes };
+}
+export function isBackup(d) {
+  return d?.type === "yoga-detox-studio" || (Array.isArray(d?.livres) && !d.postures);
+}
+// Fusionne sans rien écraser : seuls les livres et séances absents de cet appareil sont ajoutés
+export function restoreData(d) {
+  if (!isBackup(d)) throw new Error("Ce fichier n'est pas une sauvegarde");
+  const ajout = (cle, valide) => {
+    const connus = new Set(state[cle].map((x) => x.id));
+    const nouveaux = (Array.isArray(d[cle]) ? d[cle] : []).filter((x) => x?.id && valide(x) && !connus.has(x.id));
+    state[cle].push(...nouveaux);
+    return nouveaux.length;
+  };
+  const livres = ajout("livres", (b) => Array.isArray(b.postures));
+  const seances = ajout("seancesPerso", (s) => Array.isArray(s.postures));
+  if (!state.maSeance.length && Array.isArray(d.maSeance)) state.maSeance = d.maSeance;
+  if (!state.contraintes.length && Array.isArray(d.contraintes)) state.contraintes = d.contraintes;
+  save();
+  return { livres, seances };
 }
 
 // --- Bibliothèque unifiée (livre de base + livres importés) ---
