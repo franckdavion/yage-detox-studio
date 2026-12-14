@@ -36,7 +36,7 @@ const PAR_POSTURE = {
   "pil-cercles-hanches": m("", "abdos psoas quadriceps"), "pil-pompes-prep": m("", "poitrine triceps abdos"), "pil-chat": m("dos lombaires", "abdos"), "pil-sirene": m("flancs:r dos:r"),
   // Chaise
   "chaise-assise": ASSISE, "chaise-ouverture-bras": m("poitrine", "epaules"), "chaise-trapezes": m("trapezes dos avantbras"), "chaise-etirement-haut": m("flancs dos", "epaules"),
-  "chaise-lateral": m("flancs:r dos:r"), "chaise-nuque": m("nuque trapezes"), "chaise-coeur": m("poitrine epaules"), "chaise-dos-creux-rond": m("dos lombaires abdos"),
+  "chaise-lateral": m("flancs:l dos:l"), "chaise-nuque": m("nuque trapezes"), "chaise-coeur": m("poitrine epaules"), "chaise-dos-creux-rond": m("dos lombaires abdos"),
   "chaise-torsion": m("flancs dos lombaires"), "chaise-sciatique": m("fessiers:r"), "chaise-relaxation": m("dos lombaires"),
 };
 

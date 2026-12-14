@@ -21,7 +21,7 @@ import { composer, totalSeconds } from "./sequences.js";
 import { OBJECTIFS } from "./data/objectifs.js";
 import { importFiles, importJSON, removeBook } from "./import.js";
 
-export const APP_VERSION = "28 · grand écran pour la télé";
+export const APP_VERSION = "29 · yoga des yeux avec ton coach, chaise plus naturelle";
 // Contrôle au démarrage : chaque étirement respecte le modèle (console du navigateur)
 verifierEtirements(POSTURES_ETIREMENTS, POSES);
 const view = document.getElementById("view");
@@ -153,7 +153,7 @@ function postureCard(p) {
 function cardVisual(p) {
   const vid = videoFor(p, state.avatar);
   if (vid) return `<div class="pfig card-art card-video" data-char-fallback="${esc(p.id)}"><video src="${esc(vid.src)}" style="object-position:${esc(vid.cadrage)}" loop muted playsinline preload="metadata" aria-hidden="true"></video><span class="video-badge">Vidéo</span></div>`;
-  return (p.etirement || p.pilates || p.chaise) && !p.image ? `<div class="pfig card-art" data-char="${esc(p.id)}"></div>` : postureFigure(p, { cls: "card-art" });
+  return (p.etirement || p.pilates || p.chaise || p.yeux) && !p.image ? `<div class="pfig card-art" data-char="${esc(p.id)}"></div>` : postureFigure(p, { cls: "card-art" });
 }
 
 // Les vidéos des cartes ne tournent que lorsqu'elles sont visibles (batterie) ; en cas d'échec, le personnage revient

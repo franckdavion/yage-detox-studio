@@ -20,10 +20,10 @@ function suivante() {
   f();
   requestAnimationFrame(suivante);
 }
-function planifier(f) { file.push(f); if (!enCours) { enCours = true; requestAnimationFrame(suivante); } }
+export function planifier(f) { file.push(f); if (!enCours) { enCours = true; requestAnimationFrame(suivante); } }
 
 const MUSCLE = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20c-1-5 0-9.500 2.500-14.500L11 4l1 2.500-2.500 1.200c-.6 1.600-.8 3-.7 4.300 1.200-1.600 3-2.400 5-2.200 3.300.3 5.700 2.700 5.700 5.500 0 3-3 4.700-7 4.700z"/></svg>`;
-const TOURNER = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5-3.8 4.5-8.5 4.5"/><path d="M14.5 13.5l-3 3 3 3"/></svg>`;
+export const TOURNER = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5-3.8 4.5-8.5 4.5"/><path d="M14.5 13.5l-3 3 3 3"/></svg>`;
 
 // Angles du coach dans la posture (les deux temps pour un mouvement rythmé) : référence de la caméra
 export async function references(posture) {

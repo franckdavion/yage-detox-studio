@@ -203,6 +203,7 @@ export const POSTURES_YEUX = [
     nom: "De près, de loin",
     famille: "Accommodation, index",
     motif: "presloin",
+    souffle: [4, 4], // inspire : le doigt approche ; expire : il s'éloigne
     moments: ["milieu"],
     themes: ["ecrans"],
     duree: 40,

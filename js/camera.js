@@ -12,12 +12,12 @@ const ZONE = { coude: ["epaule", "coude", "poignet"], epaule: ["coude", "epaule"
 
 // Postures que le détecteur juge correctement. Mesuré avec .claude/coach.js (testCamera) : le coach, sous trois angles et avec
 // les deux avatars, obtient toujours 85 % ou plus dans la bonne posture, et nettement moins dans la posture de départ.
-// Mesuré à nouveau en version 27, après la reprise des postures : celles qui passent une seule fois sous 85 % ont été retirées.
+// Mesuré à nouveau en versions 27 et 29, après la reprise des postures : celles qui passent une seule fois sous 85 % ont été retirées.
 // Les postures très repliées, en torsion ou allongées sur le côté n'y sont pas : le détecteur les voit mal.
 const VERIFIEES = new Set([
   "coeur-fondant", "diamant", "sphinx", "guirlande",
   "chaise-assise", "chaise-ouverture-bras",
-  "chaise-trapezes", "chaise-etirement-haut", "chaise-lateral", "chaise-nuque", "chaise-torsion", "chaise-relaxation",
+  "chaise-etirement-haut", "chaise-lateral", "chaise-torsion", "chaise-relaxation",
   "etir-cobra", "etir-mollets", "etir-jambe-ciel", "etir-epaule-croisee",
   "etir-nuque-laterale", "pil-torsion-colonne", "pil-flexion-laterale", "pil-ciseaux", "pil-cercles-hanches", "pil-pompes-prep",
   "pil-sirene",

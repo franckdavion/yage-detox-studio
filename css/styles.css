@@ -417,6 +417,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .coach-tour { position: absolute; right: 10px; bottom: 10px; z-index: 2; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--glass-strong); color: var(--ink); cursor: pointer; }
 .coach-tour:focus-visible { outline: 2px solid var(--sage-deep); outline-offset: 2px; }
 .dial-visual .coach3d .pose-figure { inset: 15% 3% 10%; width: 94%; height: 75%; }
+/* Gros plan du visage : il remplit le cadre */
+.coach3d.portrait .pose-figure, .dial-visual .coach3d.portrait .pose-figure { inset: 0; width: 100%; height: 100%; }
 .dial-visual .coach-tour { right: auto; left: 50%; bottom: -1%; margin-left: -22px; background: transparent; color: #fbf8f3; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.35)); }
 .player.paused .dial-visual .coach-tour { opacity: 0.9; }
 .coach-muscles { position: absolute; right: 62px; bottom: 10px; z-index: 2; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--glass-strong); color: var(--ink); cursor: pointer; }
@@ -499,6 +501,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
     background: linear-gradient(90deg, var(--linen) 0%, color-mix(in srgb, var(--linen) 94%, transparent) 30%, color-mix(in srgb, var(--linen) 55%, transparent) 41%, transparent 54%),
       linear-gradient(180deg, color-mix(in srgb, var(--linen) 45%, transparent), transparent 16%); }
   .player:not(.avec-camera) .dial-visual .pose-figure, .player:not(.avec-camera) .dial-visual .coach3d .pose-figure { inset: 10% 2% 0 38%; width: 60%; height: 90%; }
+  .player:not(.avec-camera) .dial-visual .coach3d.portrait .pose-figure { inset: 0 0 0 29%; width: 71%; height: 100%; }
   .player:not(.avec-camera) .dial-visual .pfig-photo { inset: 14% 4% 8% 42%; width: 54%; height: 78%; }
   .player:not(.avec-camera) .dial-visual .pose-label { display: none; }
   .player:not(.avec-camera) .dial-namaste { padding-left: 38%; font-size: 24vmin; }

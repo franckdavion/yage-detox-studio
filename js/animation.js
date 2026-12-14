@@ -5,6 +5,7 @@ import { coachPossible } from "./coach3d.js";
 import { creerPersonnage3d } from "./personnage3d.js";
 import { zenIllustration } from "./ui.js";
 import { createEyeGuide } from "./eyes.js";
+import { creerRegard3d } from "./regard3d.js";
 import { state } from "./store.js";
 import { creerCorps } from "./corps.js";
 
@@ -121,7 +122,7 @@ for (const n of ["pilJambeIsolee", "pilCiseaux"]) {
 }
 // Postures de yin et d'étirement détaillées en trois dimensions (js/poses3d.js) ; le profil sert de repère et de secours
 for (const [n, base] of Object.entries({ papillonDroit: "papillon", torsionMain: "torsion", chatQueue: "torsion", demiPapillon: "flexionAvant", demiPapillonG: "flexionAvant",
-  libellule: "flexionAvant", lacet: "assisTailleur", doublePigeon: "assisTailleur", cerf: "assisTailleur", savasana: "dosAllonge", dosContreMur: "dosGenouxPlies" })) P[n] = { ...P[base] };
+  libellule: "flexionAvant", lacet: "assisTailleur", doublePigeon: "assisTailleur", cerf: "assisTailleur", savasana: "dosAllonge", dosContreMur: "dosGenouxPlies", chaiseBrasJoints: "chaiseBrasHaut", chaiseDoigtsBas: "chaiseBrasDevant" })) P[n] = { ...P[base] };
 for (const n in P) Object.defineProperties(P[n], { a: { value: [TOUR[n] || 0, COURBE[n] || 0] }, nom: { value: n } });
 export const POSES_PROFIL = P;
 
@@ -169,9 +170,9 @@ const PAR_POSTURE = {
   "etir-pectoraux": ["debout", "pectoraux"],
   // Chaise : [départ, posture, posture à l'expiration (facultatif, pour les mouvements rythmés)]
   "chaise-assise": ["chaiseAssis", "chaiseAssis"],
-  "chaise-ouverture-bras": ["chaiseAssis", "chaiseBrasHaut", "chaiseMainsCoeur"],
+  "chaise-ouverture-bras": ["chaiseAssis", "chaiseBrasJoints", "chaiseMainsCoeur"],
   "chaise-trapezes": ["chaiseAssis", "chaiseBrasDevant"],
-  "chaise-etirement-haut": ["chaiseAssis", "chaiseBrasHaut", "chaiseAssis"],
+  "chaise-etirement-haut": ["chaiseAssis", "chaiseBrasHaut", "chaiseDoigtsBas"],
   "chaise-lateral": ["chaiseAssis", "chaiseLateral"],
   "chaise-nuque": ["chaiseAssis", "chaiseNuque"],
   "chaise-coeur": ["chaiseAssis", "chaiseCoeur"],
@@ -245,11 +246,12 @@ const f1 = (v) => v.toFixed(1);
 let uid3d = 0;
 export function createCharacter(el, posture, options = {}) {
   const { background = true, interactif = false, fixe = false } = options;
-  if (posture.yeux || !coachPossible()) return creerDessin(el, posture, options);
+  if (!coachPossible()) return creerDessin(el, posture, options);
   let actuel;
   const decor = background ? zenIllustration({ ...posture, famille: "__aucune__" }).replace('class="zen-art"', 'class="zen-art no-figure"') : "";
   let etat = null;
-  actuel = creerPersonnage3d(el, posture, posesFor(posture), { decor, interactif, fixe, echec: () => {
+  const creer = posture.yeux ? (o) => creerRegard3d(el, posture, o) : (o) => creerPersonnage3d(el, posture, posesFor(posture), o);
+  actuel = creer({ decor, interactif, fixe, echec: () => {
     // Modèle 3D indisponible (hors ligne, mémoire…) : le personnage dessiné prend le relais
     actuel = creerDessin(el, posture, options);
     if (etat) actuel.render(etat);

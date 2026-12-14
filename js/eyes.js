@@ -43,7 +43,7 @@ function along(path, u) {
 }
 
 // Regard, paupières, mains et cible selon le motif de l'exercice
-function motion(motif, t, cycleMs, length) {
+export function motion(motif, t, cycleMs, length) {
   const u = (t % cycleMs) / cycleMs;
   const s = { gx: 0, gy: 0, conv: 0, open: [1, 1], head: [0, 0], hands: null, target: null, label: "" };
   switch (motif) {
@@ -61,12 +61,18 @@ function motion(motif, t, cycleMs, length) {
       s.label = ["Tout en haut", "Tout à droite", "Tout en bas", "Tout à gauche"][k];
       break;
     }
-    case "presloin": case "unoeil": {
+    case "unoeil": { // un œil caché, l'autre fait la mise au point au loin, puis plus loin encore
+      const v = smooth((u - 0.45) / 0.1) * (1 - smooth((u - 0.9) / 0.1));
+      s.open = [0.04, 1];
+      s.gx = lerp(0.25, -0.15, v); s.gy = lerp(0.12, -0.18, v);
+      s.label = u > 0.5 && u < 0.95 ? "Encore plus loin" : "Un objet net, au loin";
+      break;
+    }
+    case "presloin": {
       const near = smooth(u < 0.5 ? u * 2 : 2 - u * 2); // inspire : approche, expire : éloigne
       s.conv = near; s.gy = 0.35 * near;
       s.target = { type: "doigt", scale: lerp(0.45, 1.25, near) };
       s.label = u < 0.5 ? "Le doigt approche" : "Le doigt s'éloigne";
-      if (motif === "unoeil") s.open = [0.04, 1];
       break;
     }
     case "fixation": {
@@ -92,6 +98,7 @@ function motion(motif, t, cycleMs, length) {
       const k = Math.min(4, Math.floor(u * 5)), local = (u * 5) % 1;
       const next = Math.min(4, k + 1);
       const m = k < 4 ? smooth((local - 0.75) / 0.25) : 0;
+      s.etape = [k, m];
       s.conv = lerp(1 - k / 4, 1 - next / 4, m);
       s.gy = 0.3 * s.conv;
       s.label = ["Le bout du nez", "Le bras", "Le pouce", "Un objet proche", "Au loin"][k];

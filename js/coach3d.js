@@ -36,7 +36,7 @@ async function preparer() {
 export async function chargerCoach(avatar) {
   await preparer();
   const url = new URL(`../assets/coach/coach-${avatar}.glb`, import.meta.url).href;
-  modeles[avatar] ||= preparer.chargeur.loadAsync(url).then((g) => new Coach(g.scene));
+  modeles[avatar] ||= preparer.chargeur.loadAsync(url).then((g) => new Coach(g.scene, avatar));
   return modeles[avatar].catch((e) => { delete modeles[avatar]; throw e; });
 }
 
@@ -51,7 +51,8 @@ const BOUTS = ["hand_r", "hand_l", "foot_r", "foot_l", "lowerarm_r", "lowerarm_l
 const APPUIS = [["pelvis", 0.09], ["spine_02", 0.09], ["neck_01", 0.07], ["head", 0.08], ["upperarm_r", 0.05], ["upperarm_l", 0.05]];
 
 class Coach {
-  constructor(racine) {
+  constructor(racine, avatar) {
+    this.avatar = avatar;
     this.scene = new T.Scene();
     this.racine = racine;
     this.scene.add(racine);
@@ -88,8 +89,100 @@ class Coach {
     const p = (n) => this.repos[n].p, L = (a, b) => p(a).distanceTo(p(b));
     this.long = { cuisse: L("thigh_r", "calf_r"), tibia: L("calf_r", "foot_r"), bras: L("upperarm_r", "lowerarm_r"), avant: L("lowerarm_r", "hand_r") };
     this.bassinLocal = this.os.pelvis.parent;
+    this.preparerYeux();
     preparerMuscles(this, T);
     this.decor();
+  }
+
+  // ---------- Regard ----------
+  // Paupières indépendantes, globes mobiles et iris clair : le visage peut guider le yoga des yeux
+  preparerYeux() {
+    const gauche = Math.sign(this.repos.upperarm_l.p.x) || 1;
+    for (const m of this.visages) {
+      const g = m.geometry, i = m.morphTargetDictionary.yeux, P = g.attributes.position;
+      if (i === undefined || m.material.name === "cheveux") continue;
+      m.morphTargetDictionary.yeuxG = m.morphTargetInfluences.length;
+      for (const n of ["position", "normal"]) {
+        const l = g.morphAttributes[n];
+        if (!l?.[i]) continue;
+        const d = l[i].clone(), gch = l[i].clone();
+        for (let k = 0; k < P.count; k++) (P.getX(k) * gauche > 0 ? d : gch).setXYZ(k, 0, 0, 0);
+        l[i] = d;
+        l.push(gch);
+      }
+      m.morphTargetInfluences.push(0);
+    }
+    this.racine.traverse((m) => { if (m.isSkinnedMesh && m.material.name === "yeux") this.globes = m; });
+    const m = this.globes;
+    if (!m) return;
+    const P = m.geometry.attributes.position, b = { r: new T.Box3(), l: new T.Box3() };
+    this.oeil0 = P.array.slice();
+    this.cotes = Array.from({ length: P.count }, (_, k) => (P.getX(k) * gauche > 0 ? "l" : "r"));
+    this.cotes.forEach((c, k) => b[c].expandByPoint(new T.Vector3().fromBufferAttribute(P, k)));
+    this.globe = {};
+    for (const c of ["r", "l"]) { const r = (b[c].max.y - b[c].min.y) / 2, o = b[c].getCenter(new T.Vector3()); o.z = b[c].max.z - r; this.globe[c] = o; }
+    this.dirs = { r: new T.Vector3(0, 0, 1), l: new T.Vector3(0, 0, 1) };
+    this.teinterIris(m.material, this.avatar === "homme" ? [112, 138, 158] : [122, 142, 96]);
+  }
+
+  // Iris clair et blanc de l'œil plus lumineux : la direction du regard se lit de loin
+  teinterIris(mat, [r, g, b]) {
+    const im = mat.map?.image;
+    if (!im) return;
+    const k = document.createElement("canvas"), n = (k.width = k.height = 512), c = k.getContext("2d", { willReadFrequently: true });
+    c.drawImage(im, 0, 0, n, n);
+    const px = c.getImageData(0, 0, n, n), d = px.data;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = (y * n + x) * 4, R = Math.min(Math.hypot(x - 361, y - 153), Math.hypot(x - 148, y - 362));
+      const iris = Math.max(0, Math.min(1, (60 - R) / 3)), l = Math.min(1.35, Math.max(d[i], d[i + 1], d[i + 2]) / 92) * (R < 50 ? 1 : 1 - (R - 50) / 18);
+      [r, g, b].forEach((v, j) => { d[i + j] = iris * v * l + (1 - iris) * Math.min(255, d[i + j] * 1.1 + 8); });
+    }
+    c.putImageData(px, 0, 0);
+    const t = new T.CanvasTexture(k);
+    t.flipY = mat.map.flipY; t.colorSpace = mat.map.colorSpace; t.anisotropy = 4;
+    mat.map = t;
+  }
+
+  repereTete() {
+    const s = this.globes.skeleton;
+    return this.os.head.matrixWorld.clone().multiply(s.boneInverses[s.bones.indexOf(this.os.head)]).multiply(this.globes.bindMatrix);
+  }
+  oeil(c) { return this.globe[c].clone().applyMatrix4(this.repereTete()); }
+
+  // Bout d'un doigt, et creux du poing (là où l'on tient un stylo)
+  bout(doigt, c) { const a = this.ou(`${doigt}_02_${c}`), b = this.ou(`${doigt}_03_${c}`); return b.addScaledVector(b.clone().sub(a).normalize(), 0.02); }
+  creuxMain(c) { return this.ou("middle_01_" + c).add(this.ou("middle_02_" + c)).add(this.ou("middle_03_" + c)).add(this.ou("thumb_03_" + c)).multiplyScalar(0.25); }
+
+  // Tourne la tête (radians : côté, haut) autour du cou
+  tournerTete(cote, haut) {
+    const q = (k) => new T.Quaternion().setFromEuler(new T.Euler(0, -cote * k, haut * k, "YXZ"));
+    for (const [nom, k] of [["neck_01", 0.4], ["head", 0.6]]) {
+      const o = this.os[nom], m = o.getWorldQuaternion(new T.Quaternion()).premultiply(q(k));
+      o.quaternion.copy(o.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(m));
+      o.updateMatrixWorld(true);
+    }
+  }
+
+  // Regard : un point à fixer (les yeux convergent) ou des angles [côté, haut] en radians
+  regarder({ point = null, angles = null } = {}) {
+    if (!this.globes) return;
+    const inv = point && this.repereTete().invert(), P = this.globes.geometry.attributes.position, q = {};
+    let bouge = false;
+    for (const c of ["r", "l"]) {
+      const d = new T.Vector3(0, 0, 1);
+      if (point) d.copy(point).applyMatrix4(inv).sub(this.globe[c]).normalize();
+      else if (angles) d.set(Math.sin(angles[0]), Math.sin(angles[1]), Math.cos(angles[0])).normalize();
+      // L'œil ne tourne pas au-delà de ce que permet l'orbite
+      const a = Math.atan2(d.x, d.z), e = Math.asin(Math.max(-1, Math.min(1, d.y))), A = Math.max(-0.6, Math.min(0.6, a)), B = Math.max(-0.5, Math.min(0.38, e));
+      d.set(Math.sin(A) * Math.cos(B), Math.sin(B), Math.cos(A) * Math.cos(B));
+      if (d.distanceToSquared(this.dirs[c]) > 1e-7) bouge = true;
+      this.dirs[c].copy(d);
+      q[c] = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), d);
+    }
+    if (!bouge) return;
+    const v = new T.Vector3();
+    this.cotes.forEach((c, k) => { v.fromArray(this.oeil0, k * 3).sub(this.globe[c]).applyQuaternion(q[c]).add(this.globe[c]); P.setXYZ(k, v.x, v.y, v.z); });
+    P.needsUpdate = true;
   }
 
   decor() {
@@ -131,6 +224,27 @@ class Coach {
     // Coussin de yin (bolster), glissé sous le dos
     this.coussin = new T.Mesh(new T.CapsuleGeometry(0.1, 0.5, 10, 28), new T.MeshStandardMaterial({ color: "#8d86ad", roughness: 0.95, clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), -0.004)] }));
     this.coussin.castShadow = this.coussin.receiveShadow = true;
+    // Gros plan du visage (yoga des yeux) : lumière douce de face, bougie et stylos
+    this.face = new T.DirectionalLight("#fff4e8", 0.9);
+    this.bougie = new T.Group();
+    const cire = new T.Mesh(new T.CylinderGeometry(0.02, 0.021, 0.12, 24), new T.MeshStandardMaterial({ color: "#f7efe1", roughness: 0.6, emissive: "#e9a95e", emissiveIntensity: 0.12 }));
+    cire.position.y = -0.075;
+    this.flamme = new T.Mesh(new T.SphereGeometry(0.011, 16, 16), new T.MeshBasicMaterial({ color: "#ffcf6b", toneMapped: false }));
+    this.flamme.scale.set(0.75, 2, 0.75);
+    const halo = new T.Mesh(new T.SphereGeometry(0.03, 16, 16), new T.MeshBasicMaterial({ color: "#ffd98a", transparent: true, opacity: 0.16, depthWrite: false }));
+    this.lueur = new T.PointLight("#ffb765", 0.12, 1.5);
+    this.lueur.position.y = 0.02;
+    this.bougie.add(cire, this.flamme, halo, this.lueur);
+    this.stylos = ["#5f7d4c", "#b0603c"].map((color) => {
+      const g = new T.Group(), corps = new T.Mesh(new T.CylinderGeometry(0.0045, 0.0045, 0.125, 14), new T.MeshStandardMaterial({ color, roughness: 0.4 }));
+      const bout = new T.Mesh(new T.ConeGeometry(0.0045, 0.014, 14), new T.MeshStandardMaterial({ color: "#f1e6d5", roughness: 0.5 }));
+      corps.position.y = -0.0765; bout.position.y = -0.007;
+      g.add(corps, bout);
+      return g;
+    });
+    this.accessoiresVisage = [this.face, this.bougie, ...this.stylos];
+    for (const a of this.accessoiresVisage) a.visible = false;
+    s.add(this.face, this.face.target, this.bougie, ...this.stylos);
     s.add(this.chaise, this.mur, this.sangle, this.coussin);
     this.camera = new T.PerspectiveCamera(22, 1, 0.1, 30);
   }
@@ -221,8 +335,8 @@ class Coach {
     const priere = j.W1[1] > 25 ? Math.max(0, Math.min(1, (12 - ecartMains) / 6)) * (Math.abs(j.W1[0] - j.W2[0]) < 2 ? 1 : 0) : 0;
     for (const n of [1, 2]) this.jambe(n, V(j["K" + n]), V(j["F" + n]), fb, pointe, u, j.allonge?.[0] || 0, j.ouvert?.[0] || 0);
     this.prises = {};
-    for (const n of [1, 2]) {
-      const prise = j.tient?.[n - 1] && this.prise(n, j.tient[n - 1], hd, ff, u, ft);
+    for (const n of j.tient?.[0] === "poignet" ? [2, 1] : [1, 2]) { // la main qui tient l'autre bras vient après lui
+      const prise = j.tient?.[n - 1] && this.prise(n, j.tient[n - 1], hd, ff, u, ft, V(j["W" + n]));
       if (prise) this.prises[OS.c[n]] = prise.os;
       this.bras(n, V(j["E" + n]), prise ? prise.poignet : V(j["W" + n]), u, ft, priere, souffle, prise, j.paumes?.[0] || 0);
     }
@@ -231,9 +345,34 @@ class Coach {
   // Main qui tient une partie du corps : « nuque » (doigts croisés derrière la tête), « tempe » (tête posée dans la main),
   // « crane » (main passée par-dessus la tête), « dos » (mains qui soutiennent le bas du dos),
   // ou [jambe, hauteur de 0 à 1, où] : « devant » ou « cote » du tibia, « dessus » (tibia, vu du ciel), « cuisse » (posée dessus),
-  // « derriere » (arrière de la cuisse), « pied » (bord du pied ou cheville), « orteils » (posée sur le pied)
-  prise(n, quoi, hd, ff, u, ft) {
+  // « derriere » (arrière de la cuisse), « pied » (bord du pied ou cheville), « orteils » (posée sur le pied).
+  // « poignet » : la main tient l'autre poignet. Objet { os, doigts, paume, souple, plis, pouce } : main libre orientée telle quelle,
+  // attachée à un os (doigts croisés ou mains jointes : la gauche suit la droite).
+  prise(n, quoi, hd, ff, u, ft, W) {
     const cote = n === 1 ? 1 : -1, pt = (o) => new T.Vector3(...o);
+    if (quoi.visage) W.add(this.oeil("r").add(this.oeil("l")).multiplyScalar(0.5)).sub(new T.Vector3((138.3 - CENTRE) * CM, 116.8 * CM, 0)); // à hauteur des yeux, quelle que soit la taille du coach
+    if (quoi.doigts) return { ...quoi, poignet: W, doigts: pt(quoi.doigts).normalize(), paume: pt(quoi.paume).normalize(), souple: quoi.souple ?? 0.3 };
+    if (quoi === "paumes" || quoi === "paume" || quoi.orbite !== undefined) {
+      const oeil = this.oeil(OS.c[n]), dehors = new T.Vector3().crossVectors(ff, hd).normalize().multiplyScalar(cote);
+      const en = (a, b, c) => new T.Vector3().addScaledVector(hd, a).addScaledVector(ff, b).addScaledVector(dehors, c);
+      if (quoi === "paumes") { // mains en coque sur les yeux, doigts vers le front
+        const doigts = en(0.9, -0.1, -0.42).normalize();
+        return { os: "head", poignet: oeil.add(en(0, 0.034, 0.004)).addScaledVector(doigts, -0.078), doigts, paume: en(0.06, -1, -0.22).normalize(), souple: 0.16 };
+      }
+      if (quoi === "paume") { // une seule main : elle cache un œil sans gêner l'autre
+        const doigts = en(0.97, -0.1, 0.16).normalize();
+        return { os: "head", poignet: oeil.add(en(0, 0.034, 0.012)).addScaledVector(doigts, -0.078), doigts, paume: en(0.06, -1, -0.3).normalize(), souple: 0.16 };
+      }
+      const a = quoi.orbite, doigts = en(0.5, -0.5, -0.68).normalize(); // bout des doigts autour de l'orbite
+      return { os: "head", poignet: oeil.add(en(Math.sin(a) * 0.016 + 0.004, 0.014, Math.cos(a) * 0.016 + 0.009)).addScaledVector(doigts, -0.135), doigts, paume: en(-0.45, -0.85, 0.28).normalize(), souple: 0.12, plis: [0.1, 0.1, 0.75, 0.95] };
+    }
+    if (quoi === "poignet") {
+      const c = OS.c[3 - n], main = this.ou("hand_" + c), axe = main.clone().sub(this.ou("lowerarm_" + c)).normalize();
+      const normale = new T.Vector3().crossVectors(ft, u).normalize().multiplyScalar(cote);
+      normale.addScaledVector(axe, -normale.dot(axe)).normalize();
+      const doigts = ft.clone().addScaledVector(axe, -ft.dot(axe)).addScaledVector(axe, 0.25).normalize();
+      return { os: "lowerarm_" + c, poignet: main.addScaledVector(axe, -0.035).addScaledVector(normale, 0.047).addScaledVector(doigts, -0.07), doigts, paume: normale.negate(), souple: 0.75 };
+    }
     if (typeof quoi === "string") {
       const tete = this.ou("head"), dehors = new T.Vector3().crossVectors(ff, hd).normalize().multiplyScalar(cote);
       const en = (a, b, c) => pt([0, 0, 0]).addScaledVector(hd, a).addScaledVector(ff, b).addScaledVector(dehors, c);
@@ -344,7 +483,7 @@ class Coach {
     if (manque > 0) { P.y += manque; monter(P); }
 
     for (const c of ["r", "l"]) this.membre(["thigh_", "calf_", "foot_"], c, ka, kb, t, this.long.cuisse, this.long.tibia, 0.05, 0.05);
-    for (const c of ["r", "l"]) {
+    for (const c of /_l$/.test((ka.tenu.r || kb.tenu.r)?.os) && !/calf|thigh|foot/.test((ka.tenu.r || kb.tenu.r).os) ? ["l", "r"] : ["r", "l"]) {
       this.membre(["upperarm_", "lowerarm_", "hand_"], c, ka, kb, t, this.long.bras, this.long.avant, 0.032, 0.04);
     }
 
@@ -535,14 +674,22 @@ class Coach {
       if (!o) return;
       o.userData.q0 ||= o.quaternion.clone();
       const local = axe.clone().applyQuaternion(this.repos[o.name].q.clone().invert());
-      o.quaternion.copy(o.userData.q0).multiply(new T.Quaternion().setFromAxisAngle(local, souple * (0.8 + i * 0.16)));
+      o.quaternion.copy(o.userData.q0).multiply(new T.Quaternion().setFromAxisAngle(local, prise?.plis ? prise.plis[i] : souple * (0.8 + i * 0.16)));
     }));
+    // Pouce : souple, ou replié sur les doigts (poing)
+    [1, 2, 3].forEach((k) => {
+      const o = this.os[`thumb_0${k}_${c}`];
+      if (!o) return;
+      o.userData.q0 ||= o.quaternion.clone();
+      const local = (k === 1 ? h0.clone().normalize() : p0.clone().normalize()).multiplyScalar(cote).applyQuaternion(this.repos[o.name].q.clone().invert());
+      o.quaternion.copy(o.userData.q0).multiply(new T.Quaternion().setFromAxisAngle(local, (prise?.pouce || 0) * [0.9, 0.6, 0.8][k - 1]));
+    });
   }
 
-  visage({ yeux = 0, bouche = 0, sourire = 0.45 }) {
+  visage({ yeux = 0, yeuxG = yeux, bouche = 0, sourire = 0.45 }) {
     for (const m of this.visages) {
       const d = m.morphTargetDictionary, v = m.morphTargetInfluences;
-      v[d.yeux] = yeux; v[d.bouche] = bouche; v[d.sourire] = sourire;
+      v[d.yeux] = yeux; if (d.yeuxG !== undefined) v[d.yeuxG] = yeuxG; v[d.bouche] = bouche; v[d.sourire] = sourire;
     }
   }
 }
@@ -559,7 +706,8 @@ export function articulations(coach, pose) {
 
 // ---------- Une vue du coach, dans un élément de la page ----------
 // cadre : poses à garder visibles (départ, arrivée…) ; l'angle suit la pose, plus la rotation choisie par l'élève.
-export function creerVue(canvas, { cadre, chaise = false, mur = 0, sangle = false }) {
+// portrait : gros plan du visage { haut, large } en mètres, { az } angle par rapport à la face, { dx, dy } décalage
+export function creerVue(canvas, { cadre, chaise = false, mur = 0, sangle = false, portrait = null }) {
   const ctx = canvas.getContext("2d");
   const etat = { tour: 0, hauteur: 0 };
   // Boîte englobante des poses, en mètres
@@ -605,6 +753,15 @@ export function creerVue(canvas, { cadre, chaise = false, mur = 0, sangle = fals
     const dist = Math.max(((e - c) / 2 / tan) * marge, ((b - a) / 2 / tan / cam.aspect) * marge, 2.2) + pr * 0.8;
     const centre = axe.clone().addScaledVector(dr, (a + b) / 2).addScaledVector(ht, (c + e) / 2 + (e - c) * 0.01);
     cam.position.copy(centre).addScaledVector(vue, dist);
+    if (portrait) {
+      portrait.tete ||= {};
+      const tete = (portrait.tete[coach.avatar] ||= (coach.bouger({ a: cadre[0] }), coach.oeil("r").add(coach.oeil("l")).multiplyScalar(0.5)));
+      const angle = ((90 - portrait.az + etat.tour) * Math.PI) / 180, e = 0.03 + etat.hauteur, d = Math.max(portrait.haut, portrait.large / cam.aspect) / 2 / tan;
+      centre.copy(tete).add(new T.Vector3(Math.cos(angle) * portrait.dx, portrait.dy, -Math.sin(angle) * portrait.dx)).add(new T.Vector3(-0.06, 0, 0));
+      cam.position.copy(centre).add(new T.Vector3(Math.sin(angle) * Math.cos(e), Math.sin(e), Math.cos(angle) * Math.cos(e)).multiplyScalar(d));
+      coach.face.position.copy(cam.position).add(new T.Vector3(0, 0.25, 0));
+      coach.face.target.position.copy(tete);
+    }
     cam.lookAt(centre);
     cam.updateProjectionMatrix();
 
@@ -615,6 +772,9 @@ export function creerVue(canvas, { cadre, chaise = false, mur = 0, sangle = fals
     coach.mur.visible = !!mur;
     coach.mur.position.x = (mur - CENTRE) * CM;
     coach.bouger(mouvement, { ...options, cible: cam.position });
+    for (const x of coach.accessoiresVisage) x.visible = false;
+    coach.face.visible = !!portrait;
+    if (options.apres) options.apres(coach, cam); else coach.regarder();
     coach.visage(options.visage || {});
     coach.montrerMuscles(options.muscles, options.force ?? 0);
     coach.sangle.visible = sangle;

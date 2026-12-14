@@ -25,6 +25,15 @@ const BUSTE = 52; // du bassin à la base du cou
 //   vue : angle de caméra (0 de profil, 90 de face)   inverse : le membre 1 est à gauche
 const JAMBES_TAILLEUR = { K1: [171, 13, 34], F1: [176, 6, -9], K2: [171, 13, -34], F2: [183, 6, 8] };
 const ASSIS_CHAISE = { K: [165, 50, 10], F: [167, 8, 10], P: [126, 53, 0] };
+// Deux mains qui ne font qu'un geste : la droite suit le buste, la gauche suit la droite
+const ensemble = (doigts, paume, plus = {}) => [
+  { os: "spine_03", doigts, paume, ...plus },
+  { os: "hand_r", doigts: [doigts[0], doigts[1], -doigts[2]], paume: [paume[0], paume[1], -paume[2]], ...plus },
+];
+const croises = (doigts, paume) => ensemble(doigts, paume, { souple: 0.42 });
+const frottees = [1, -1].map((c) => ({ os: "spine_03", visage: 1, doigts: [0.35, 0.94, 0], paume: [0, 0, -c], souple: 0.05 }));
+const INDEX = { os: "spine_03", visage: 1, doigts: [0, 1, 0.05], paume: [-0.5, 0, 0.85], plis: [0.05, 1.35, 1.4, 1.4], pouce: 0.9 };
+const GENOUX_TENUS = { E: [143, 68, 21], tient: [[1, 0.8, "cuisse"], [2, 0.8, "cuisse"]] };
 const D3 = {
   debout: { leve: 4.5, vue: 34 },
   assisTailleur: { ...JAMBES_TAILLEUR, P: [148, 11, 0], N: [149, 62, 0], H: [150, 82, 0], E: [154, 37, 25], W: [165, 24, 28], tient: [[1, 0.8, "cuisse"], [2, 0.8, "cuisse"]], vue: 48 },
@@ -76,17 +85,35 @@ const D3 = {
   cloche: { N: [193, 49, 0], H: [203, 33, 0], E1: [197, 32, 24], E2: [197, 33, -24], W1: [202, 31, -2], W2: [204, 35, 2] }, // coudes attrapés
   fenteBasse: { E1: [160, 64, 32], W1: [189, 46, 8], E2: [160, 62, -26], W2: [190, 46, -16], tient: [[1, 0.95, "cuisse"], [1, 0.78, "cuisse"]] },
   // Chaise
-  chaiseAssis: ASSIS_CHAISE,
-  chaiseBrasHaut: { ...ASSIS_CHAISE, E: [134, 118, 19], W: [134, 143, 14] },
-  chaiseMainsCoeur: { ...ASSIS_CHAISE, E: [138, 68, 21], W: [150, 81, 2.2], vue: 40 },
-  chaiseBrasDevant: { ...ASSIS_CHAISE, E: [154, 87, 15], W: [178, 87, 5] },
-  chaiseLateral: { ...ASSIS_CHAISE, N: [128, 91, -10], H: [129, 107, -21], E1: [129, 117, 4], W1: [130, 130, -19], E2: [127, 68, -31], W2: [128, 47, -27], vue: 62 },
-  chaiseNuque: { ...ASSIS_CHAISE, E: [146, 100, 20], W: [134, 106, 6], vue: 30 },
-  chaiseCoeur: { ...ASSIS_CHAISE, z: { W: 12 } },
-  chaiseDosCreux: { ...ASSIS_CHAISE }, chaiseDosRond: { ...ASSIS_CHAISE },
-  chaiseTorsion: { ...ASSIS_CHAISE, E1: [112, 72, 24], W1: [101, 54, 12], E2: [146, 70, -8], W2: [160, 57, 8], vrille: 42, vue: 40 },
-  chaiseSciatique: { ...ASSIS_CHAISE, K1: [156, 57, 34], F1: [163, 59, -6], E1: [140, 72, 36], W1: [159, 69, 29], E2: [148, 74, -22], W2: [167, 69, -5], vue: 42 },
+  chaiseAssis: { ...ASSIS_CHAISE, E: [137, 69, 23], W: [150, 59, 13], tient: [[1, 0.62, "cuisse"], [2, 0.62, "cuisse"]] },
+  chaiseBrasJoints: { ...ASSIS_CHAISE, E: [134, 118, 19], W: [134, 140, 2.2], tient: ensemble([0, 1, 0.02], [0, 0, -1], { souple: 0.05 }), vue: 40 },
+  chaiseMainsCoeur: { ...ASSIS_CHAISE, H: [139, 106, 0], E: [138, 68, 24], W: [150, 79, 2.2], tient: ensemble([0.42, 0.9, 0.02], [0, 0, -1], { souple: 0.05 }), vue: 40 },
+  chaiseBrasHaut: { ...ASSIS_CHAISE, E: [135, 116, 23], W1: [134.5, 139, 8], W2: [133.5, 139, -8], tient: croises([0.02, 0.22, -1], [0, 1, 0.22]), vue: 34 },
+  chaiseDoigtsBas: { ...ASSIS_CHAISE, E: [146, 72, 22], W1: [163.5, 63, 8], W2: [162.5, 63, -8], tient: croises([0.22, 0, -1], [1, -0.15, 0.22]), vue: 34 },
+  chaiseBrasDevant: { ...ASSIS_CHAISE, E: [154, 86, 21], W1: [177, 87.5, 8], W2: [177, 86.5, -8], courbe: -4, tient: croises([0.22, 0, -1], [1, 0, 0.22]), vue: 34 },
+  chaiseLateral: { ...ASSIS_CHAISE, N: [128, 91, 11], H: [129, 107, 23], E2: [132, 119, 4], W2: [132, 138, 27], E1: [133, 106, 46], W1: [128, 128, 38], tient: ["poignet", null], vue: 62 },
+  chaiseNuque: { ...ASSIS_CHAISE, N: [130, 89, 0], H: [144, 99, 0], courbe: -2, E: [158, 101, 15], W: [140, 110, 8], tient: ["nuque", "nuque"], vue: 38 },
+  chaiseCoeur: { ...ASSIS_CHAISE, courbe: 3.5, N: [131, 91, 0], H: [132, 110, 0], E: [113, 73, 27], W1: [115, 57, 8], W2: [115, 58, -8], tient: croises([0, -0.3, -1], [-1, -0.2, 0.1]), vue: -4 },
+  chaiseDosCreux: { ...ASSIS_CHAISE, ...GENOUX_TENUS, courbe: 5.5, N: [138, 89, 0], H: [140, 108, 0] },
+  chaiseDosRond: { ...ASSIS_CHAISE, ...GENOUX_TENUS, N: [137, 85, 0], H: [150, 74, 0] },
+  chaiseTorsion: { ...ASSIS_CHAISE, E1: [107, 69, 33], W1: [110, 48, 24], E2: [146, 70, -8], W2: [152, 60, 8], tient: [{ os: "pelvis", doigts: [-0.45, -0.9, 0], paume: [0.2, -0.1, -1], souple: 0.45 }, [1, 0.6, "cuisse"]], vrille: 40, tete: -22, vue: 40 },
+  chaiseSciatique: { ...ASSIS_CHAISE, N: [137, 89, 0], H: [145, 106, 0], K1: [156, 57, 34], F1: [163, 59, -6], E1: [140, 70, 38], W1: [152, 62, 28], E2: [152, 72, -22], W2: [160, 64, -5], flex: 0.6, tient: [[1, 0.8, "cuisse"], [1, 0.8, "dessus"]], vue: 42 },
   chaiseRelax: { ...ASSIS_CHAISE, K: [165, 50, 15], F: [167, 8, 13], N: [174, 66, 0], H: [191, 54, 0], E: [180, 38, 22], W: [178, 14, 19] },
+  // Yoga des yeux (gros plan du visage, assis) : mains en coque, petits cercles, doigt tendu, stylos
+  yeuxRepos: { ...ASSIS_CHAISE, E: [137, 69, 23], W: [150, 59, 13], tient: [[1, 0.62, "cuisse"], [2, 0.62, "cuisse"]] },
+  yeuxDevant: { ...ASSIS_CHAISE, E: [146, 70, 28], W: [168, 84, 17] },
+  yeuxDevantD: { ...ASSIS_CHAISE, E1: [146, 70, 28], W1: [168, 84, 17], E2: [137, 69, -23], W2: [150, 59, -13], tient: [null, [2, 0.62, "cuisse"]] },
+  yeuxDevantG: { ...ASSIS_CHAISE, E2: [146, 70, -28], W2: [168, 84, -17], E1: [137, 69, 23], W1: [150, 59, 13], tient: [[1, 0.62, "cuisse"], null] },
+  yeuxFrotte0: { ...ASSIS_CHAISE, E: [142, 70, 27], W1: [154, 78, 2.2], W2: [154, 81.5, -2.2], tient: frottees },
+  yeuxFrotte1: { ...ASSIS_CHAISE, E: [142, 70, 27], W1: [154, 81.5, 2.2], W2: [154, 78, -2.2], tient: frottees },
+  yeuxOuvre: { ...ASSIS_CHAISE, E: [154, 78, 27], W1: [158, 98, 13], W2: [158, 98, -13], tient: [1, -1].map((c) => ({ os: "spine_03", visage: 1, doigts: [0, 0.95, -0.2 * c], paume: [-1, 0, -0.2 * c], souple: 0.16 })) },
+  yeuxPalming: { ...ASSIS_CHAISE, E: [156, 82, 24], W: [147, 108, 7], tient: ["paumes", "paumes"] },
+  yeuxCache: { ...ASSIS_CHAISE, E1: [156, 82, 24], W1: [147, 108, 7], E2: [137, 69, -23], W2: [150, 59, -13], tient: ["paume", [2, 0.62, "cuisse"]] },
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => ["yeuxOrbite" + i, { ...ASSIS_CHAISE, E: [154, 84, 31], W: [150, 102, 12], tient: [{ orbite: (i * Math.PI) / 4 }, { orbite: (i * Math.PI) / 4 }] }])),
+  yeuxDoigtLoin: { ...ASSIS_CHAISE, E1: [137, 69, 23], W1: [150, 59, 13], E2: [155, 84, -17], W2: [174, 98, -2], tient: [[1, 0.62, "cuisse"], INDEX] },
+  yeuxDoigtPres: { ...ASSIS_CHAISE, E1: [137, 69, 23], W1: [150, 59, 13], E2: [146, 74, -27], W2: [157, 98, -2], tient: [[1, 0.62, "cuisse"], INDEX] },
+  yeuxPouce: { ...ASSIS_CHAISE, E1: [137, 69, 23], W1: [150, 59, 13], E2: [155, 88, -14], W2: [180, 103, -2], tient: [[1, 0.62, "cuisse"], { os: "spine_03", visage: 1, doigts: [1, -0.05, 0.12], paume: [0, 0.05, 1], plis: [1.35, 1.4, 1.4, 1.4] }] },
+  ...Object.fromEntries([4.5, 9.5, 14.5].map((z, i) => ["yeuxStylos" + i, { ...ASSIS_CHAISE, E: [148, 72, 26], W1: [168, 91, z + 2], W2: [168, 91, -z - 2], tient: [1, -1].map((c) => ({ os: "spine_03", visage: 1, doigts: [0.8, 0.05, -0.6 * c], paume: [-0.6, 0, -0.8 * c], plis: [1.3, 1.35, 1.4, 1.4], pouce: 0.8 })) }])),
   // Pilates
   pilAssisBras: { E1: [131, 70, 42], W1: [132, 70, 66], E2: [131, 70, -42], W2: [132, 70, -66], vue: 46 },
   pilAssisTorsion: { E1: [112, 70, 32], W1: [95, 70, 50], E2: [150, 70, -32], W2: [167, 70, -50], vrille: 44, vue: 46 },
@@ -174,6 +201,13 @@ export const copie = (p) => Object.fromEntries(Object.entries(p).map(([k, v]) =>
 // Gestes de passage : quand aller tout droit d'une pose à l'autre ferait traverser le corps ou le tapis.
 // Chaque entrée modifie une copie de la pose de départ (« depart>arrivée »).
 const PASSAGES = {
+  // Sur chaise : les bras s'ouvrent par les côtés, les mains jointes passent devant le visage, les coudes s'ouvrent avant de se fermer
+  "chaiseAssis>chaiseBrasJoints": { E1: [130, 90, 44], E2: [130, 90, -44], W1: [132, 98, 68], W2: [132, 98, -68], tient: null },
+  "chaiseMainsCoeur>chaiseBrasJoints": { H: [132, 108, 0], E1: [146, 92, 21], E2: [146, 92, -21], W1: [160, 112, 2.2], W2: [160, 112, -2.2] },
+  "chaiseDoigtsBas>chaiseBrasHaut": { E1: [154, 98, 22], E2: [154, 98, -22], W1: [172, 112, 8], W2: [171, 112, -8], tient: croises([0.1, 0.1, -1], [0.75, 0.7, 0.2]) },
+  "chaiseAssis>chaiseLateral": { E1: [133, 112, 27], E2: [132, 117, -15], W1: [128, 136, 7], W2: [132, 142, 1], N: [128, 91, 0], H: [130, 109, 0], tient: ["poignet", null] },
+  "chaiseAssis>chaiseNuque": { H: [130, 109, 0], E1: [122, 110, 42], E2: [122, 110, -42], W1: [122, 107, 8], W2: [122, 107, -8], tient: ["nuque", "nuque"] },
+  "chaiseAssis>chaiseCoeur": { E1: [116, 70, 38], E2: [116, 70, -38], W1: [118, 50, 34], W2: [118, 50, -34], tient: null },
   "pilBoule>pilBouleArriere": { P: [152, 17, 0], N: [107, 43, 0], H: [106, 63, 0], K1: [146, 57, 10], K2: [146, 57, -10], F1: [183, 39, 9], F2: [183, 39, -9], E1: [122, 50, 34], E2: [122, 50, -34], courbe: -6 }, // la boule roule sans changer de forme
   // Les bras passent sur les côtés avant de venir derrière la tête
   "dosGenouxPlies>pilDosMainsTete": { E1: [108, 8, 46], E2: [108, 8, -46], W1: [90, 22, 42], W2: [90, 22, -42] },
@@ -204,6 +238,7 @@ export function passage(a, b, nomA, nomB) {
   const { courbe = 0, pointe, ...geste } = p || inverse;
   if (!geste.tient && ![nomA, nomB].every((n) => D3[n]?.tient)) delete o.tient;
   Object.assign(o, geste);
+  if (!o.tient) delete o.tient; // tient: null → les mains se libèrent pendant le passage
   const u = [o.N[0] - o.P[0], o.N[1] - o.P[1]], l = Math.hypot(...u) || 1;
   o.front = [u[1] / l, -u[0] / l, 0];
   if (!D3[p ? nomA : nomB]?.bassin) o.bassin = o.front;

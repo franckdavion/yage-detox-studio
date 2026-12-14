@@ -85,6 +85,10 @@ defineEtirement({
   ne pas placer ces mains à l'œil. Exercice qui alterne droite et gauche : deuxième pose avec `miroir: "nomDeLaPose"`.
 - `D3` accepte aussi `tete` (tête tournée, en degrés), `paumes: 1` (vers le ciel), `flex`, `ouvert` (pieds relâchés) et `coussin` (bolster sous le dos).
   Une posture qui a sa propre forme a sa propre pose : ne pas emprunter celle d'une autre. Regarder aussi l'entrée (membres, mur et tapis non traversés).
+- `tient` accepte aussi « poignet » (tenir l'autre poignet) et un objet `{ os, doigts, paume, souple, plis, pouce }` pour une main orientée précisément ;
+  `croises(...)` et `ensemble(...)` (`js/poses3d.js`) : doigts croisés ou mains jointes, la gauche suit la droite. Dans `PASSAGES`, `tient: null` libère les mains.
+- Yoga des yeux : `js/regard3d.js` montre le visage du coach en gros plan (regard, paupières séparées, tête, mains, bougie, stylos) à partir des motifs de `js/eyes.js`,
+  dont le dessin ne sert plus que de secours. Contrôle : `yeux([["yeux-palming", "tenue", 1000]])` dans `.claude/coach.js`. Il agit en miroir : « à droite » = droite de l'écran.
 - Voix : `js/tts.js` reconnaît le genre des voix par leur prénom (`FEMININES`, `MASCULINES`) ; « Automatique » suit le coach affiché.
 - Outils de contrôle non publiés : `.claude/coach.js` (planches de poses, muscles, test de la caméra) et `.claude/controle.js` (sauts, membres sous le tapis).
 
@@ -101,7 +105,7 @@ defineEtirement({
 
 - Yin : `js/data/yin-yoga.js` (photos dans `assets/postures/`, droits confirmés par l'utilisateur).
 - Pilates : `js/data/pilates.js` (`definePilates`, poses `pil…` dans `js/animation.js`).
-- Yoga sur chaise : `js/data/chaise.js` ; Yoga des yeux : `js/data/yeux.js` + visage guide `js/eyes.js`.
+- Yoga sur chaise : `js/data/chaise.js` ; Yoga des yeux : `js/data/yeux.js` + visage du coach `js/regard3d.js` (secours dessiné : `js/eyes.js`).
   Pour ces deux guides tiers : contenu reformulé, illustrations non reproduites.
 
 ## Grand écran (télé, appareil couché)

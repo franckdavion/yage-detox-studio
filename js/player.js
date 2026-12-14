@@ -53,8 +53,7 @@ class Session {
     this.last = performance.now();
     this.spoken = new Set();
     this.waitingVoice = false;
-    this.breathIn = state.souffle.inspire * 1000;
-    this.breathOut = state.souffle.expire * 1000;
+    this.souffle = [state.souffle.inspire * 1000, state.souffle.expire * 1000];
     this.wakeLock = null;
   }
 
@@ -319,6 +318,10 @@ class Session {
     this.wakeLock?.release?.().catch(() => {});
     this.el?.remove();
   }
+
+  // Rythme du souffle : celui du profil, ou celui de l'exercice quand le geste suit la respiration
+  get breathIn() { return this.step?.posture.souffle?.[0] * 1000 || this.souffle[0]; }
+  get breathOut() { return this.step?.posture.souffle?.[1] * 1000 || this.souffle[1]; }
 
   async requestWakeLock() {
     try { this.wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
