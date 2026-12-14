@@ -1,0 +1,8 @@
+Voix enregistrées de Yoga Détox Studio, produites avec Piper (https://github.com/OHF-Voice/piper1-gpl).
+
+femme/ : modèle fr_FR-siwis-medium, d'après « The SIWIS French Speech Synthesis Database »
+         https://datashare.is.ed.ac.uk/handle/10283/2353 — licence CC BY 4.0
+homme/ : modèle fr_FR-upmc-medium (Pierre), d'après le corpus UPMC Pierre
+         https://github.com/marytts/upmc-pierre-data — licence CC BY-SA 4.0 ; ces fichiers sont partagés sous la même licence.
+
+Modèles : https://huggingface.co/rhasspy/piper-voices

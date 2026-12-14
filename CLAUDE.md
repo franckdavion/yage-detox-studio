@@ -42,6 +42,7 @@ Facultatif : `adaptations` (clés `genoux`, `dos`, `hanches`, `epaules`, `chevil
    Ajouter aussi sa ligne dans `js/gestes.js` (avancée du geste à la fin de chaque phrase d'installation) : c'est ce qui cale le coach sur la voix.
    Mouvement rythmé : renseigner `etapes.souffle: { inspire, expire }` ; `personnage.posture` est la pose d'inspiration, `expiration` celle d'expiration.
 4. Incrémenter `VERSION` dans `sw.js` et `APP_VERSION` dans `js/app.js`.
+   Enregistrer ses phrases avec les deux voix (voir « Voix enregistrées » plus bas).
 5. Tester (aucune alerte « [Modèle étirement] » dans la console, fiche, carte et lecteur corrects), puis commit et push sur `main`.
 
 Poses disponibles : assisJambesTendues, assisTailleur, flexionAvant, papillon, quatrePattes, enfant, coeurFondant, ventre,
@@ -93,6 +94,9 @@ defineEtirement({
   dont le dessin ne sert plus que de secours. Contrôle : `yeux([["yeux-palming", "tenue", 1000]])` dans `.claude/coach.js`. Il agit en miroir : « à droite » = droite de l'écran.
 - Voix et gestes : la voix mène. `js/gestes.js` (`PLANS`, droite/gauche échangées au deuxième côté), `derouler()` (installation, sortie), `annoncer()` et `allure()` (tenue)
   dans `js/player.js` ; yeux : `guide`, `reperesVoix`, `debutVoix` dans `js/data/yeux.js`. Après tout changement : `voix(null)` dans `.claude/voix.js` (aucun « COUPE » ni « INCOMPLET »).
+- Voix enregistrées : `js/voix.js` lit `assets/voix/<femme|homme>/<posture>.voix` (une phrase = son texte exact), dans un seul lecteur audio débloqué par le toucher.
+  **Tout texte lu nouveau ou modifié doit être réenregistré** (marche à suivre : `.claude/voix/LISEZMOI.md`, puis changer `VOIX` dans `sw.js`) ; sinon la voix de l'appareil
+  prend le relais pour cette phrase. Une phrase fixe ajoutée dans `js/player.js` va aussi dans `commun` (`.claude/phrases.mjs`). Licences : `assets/voix/LICENCE.txt`, à conserver.
 - iPhone : `js/tts.js` confie les phrases une par une, surveille chacune et la relance si elle se bloque. Ne pas utiliser `speechSynthesis.pause()`,
   ni jouer un autre son pendant la voix (cloche, lecteur audio) : il peut la couper. La première phrase part pendant le toucher, sans délai.
   Panne sur un appareil : « Copier le journal de la voix » dans Profil.

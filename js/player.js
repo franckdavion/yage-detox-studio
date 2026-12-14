@@ -2,6 +2,7 @@
 // Deux modes : « statique » (Yin, minuteur long) et « flux » (styles dynamiques, compteur de respirations).
 import { state, save, matchedAdaptations } from "./store.js";
 import { speak, stopSpeaking, pauseSpeaking, resumeSpeaking, isSpeaking, resteParole, dureeParole, IOS } from "./tts.js";
+import { preparer } from "./voix.js";
 import { Geste, planDe, enMiroir, sansChangement } from "./gestes.js";
 import { esc, fmt, icon, postureFigure, toast } from "./ui.js";
 import { createCharacter } from "./animation.js";
@@ -144,6 +145,7 @@ class Session {
         state.avatar = state.avatar === "homme" ? "femme" : "homme";
         save();
         b.textContent = state.avatar === "homme" ? "♂" : "♀";
+        preparer(this.step.posture.id); // la voix change avec le coach, dès la phrase suivante
         this.refs.visual.dataset.key = "";
         this.setVisual(this.phase === "fin" ? "sortie" : this.phase);
         this.renderCharacter();
@@ -210,12 +212,12 @@ class Session {
       if (document.hidden) return;
       this.requestWakeLock();
     };
-    this.onMuette = () => toast("La voix ne répond pas. Monte le volume, coupe le mode silencieux, puis rouvre l'app.", 7000);
+    this.onMuette = () => toast("La voix ne répond pas. Monte le volume, puis rouvre l'app.", 7000);
     window.addEventListener("voix-muette", this.onMuette);
     if (IOS && state.voix.active && !state.conseilSon) { // une seule fois
       state.conseilSon = true;
       save();
-      toast("Pas de son ? Coupe le mode silencieux et monte le volume.", 6000);
+      toast("Pas de son ? Monte le volume pendant que la voix parle.", 6000);
     }
     document.addEventListener("visibilitychange", this.onRetour);
     document.body.style.overflow = "hidden";
@@ -388,6 +390,7 @@ class Session {
       if (phase === "installation") { this.notes = []; this.avis = { conseil: "", depuis: 0, dit: 0, bravo: false }; this.camera.suivre(posture, cote); }
     }
     if (phase === "installation") {
+      preparer(posture.id, ...(next ? [next.posture.id] : [])); // voix de cet exercice, et du suivant en avance
       r.phase.textContent = "Installation";
       chime(520);
       const second = cote === "gauche";
@@ -663,7 +666,7 @@ class Session {
       r.visual.style.transform = "scale(1)";
       r.breath.textContent = "";
       // La voix devrait avoir commencé : si l'appareil reste muet, les consignes défilent à l'écran
-      if (this.waitingVoice && this.deroule?.i === -1 && this.elapsed > 6000) { stopSpeaking(); this.lireEnSilence(); }
+      if (this.waitingVoice && this.deroule?.i === -1 && this.elapsed > 9000 * speed()) { stopSpeaking(); this.lireEnSilence(); }
       this.suivreDeroule();
       // Garde-fou : certains navigateurs ne signalent jamais la fin de la voix
       if (this.waitingVoice && this.elapsed > 150000) { this.waitingVoice = false; this.finirDeroule(); }

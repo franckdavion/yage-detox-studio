@@ -16,13 +16,14 @@ import { videoFor } from "./data/videos.js";
 // Zones (étirements) et catégories (Pilates) partagent le même filtre
 const ZONES = { ...ZONES_ETIR, ...CATEGORIES_PILATES };
 const ZONES_PAR_LIVRE = { etirements: ZONES_ETIR, pilates: CATEGORIES_PILATES };
+import { preparer, voixChoisie, garderVoix } from "./voix.js";
 import { speak, stopSpeaking, journalVoix, ttsSupported, frenchVoices, genreVoix, pickVoice, dureeParole } from "./tts.js";
 import { Geste, planDe } from "./gestes.js";
 import { composer, totalSeconds } from "./sequences.js";
 import { OBJECTIFS } from "./data/objectifs.js";
 import { importFiles, importJSON, removeBook } from "./import.js";
 
-export const APP_VERSION = "32 · voix surveillée phrase par phrase";
+export const APP_VERSION = "33 · voix du studio enregistrées";
 // Contrôle au démarrage : chaque étirement respecte le modèle (console du navigateur)
 verifierEtirements(POSTURES_ETIREMENTS, POSES);
 const view = document.getElementById("view");
@@ -412,6 +413,7 @@ function renderPosture(id) {
   } else if (!p.image) stopViewAnims.push(mountPoseAnimation(heroSlot, p, { mode: "boucle", interactif: true }));
   view.querySelector("#practice").onclick = () => openPlayer([{ posture: p, duree: p.duree }], { titre: "Pratique libre" });
   view.querySelector("#corriger")?.addEventListener("click", () => openPlayer([{ posture: p, duree: p.duree }], { titre: "Pratique libre", camera: true }));
+  preparer(p.id); // la voix est prête avant le premier toucher
   view.querySelector("#listen")?.addEventListener("click", () => {
     stopSpeaking();
     // Le coach de la fiche fait chaque geste quand la voix l'annonce, et l'étape lue se met en avant
@@ -734,7 +736,7 @@ const messageRestauration = ({ seances, livres }) =>
 function renderProfil() {
   const voices = frenchVoices();
   // Les voix de l'appareil arrivent parfois après l'affichage : on complète alors la liste
-  if (ttsSupported && !voices.length) speechSynthesis.addEventListener?.("voiceschanged", () => { if (location.hash === "#/profil" && frenchVoices().length) renderProfil(); }, { once: true });
+  if (!voices.length) window.speechSynthesis?.addEventListener?.("voiceschanged", () => { if (location.hash === "#/profil" && frenchVoices().length) renderProfil(); }, { once: true });
   view.innerHTML = `
     <section class="section"><span class="eyebrow">Réglages</span><h1 style="margin-top:4px">Mon profil</h1></section>
     <section class="section glass panel">
@@ -749,7 +751,7 @@ function renderProfil() {
       ${ttsSupported ? "" : '<p class="alert">La synthèse vocale n\'est pas disponible dans ce navigateur.</p>'}
       <label class="toggle-line" style="margin-top:8px"><input type="checkbox" id="v-on" ${state.voix.active ? "checked" : ""}/> Lire les consignes à voix haute</label>
       <div class="form-row"><label for="v-voice">Voix</label>
-        <select id="v-voice"><option value="">Automatique (${state.avatar === "homme" ? "masculine, comme le coach" : "féminine, comme la coach"})</option>${voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === state.voix.voiceURI ? "selected" : ""}>${esc(v.name)}${{ femme: " · féminine", homme: " · masculine" }[genreVoix(v)] || ""}</option>`).join("")}</select></div>
+        <select id="v-voice"><option value="">Automatique (${state.avatar === "homme" ? "masculine, comme le coach" : "féminine, comme la coach"})</option><option value="rec:femme" ${state.voix.voiceURI === "rec:femme" ? "selected" : ""}>Voix du studio · féminine</option><option value="rec:homme" ${state.voix.voiceURI === "rec:homme" ? "selected" : ""}>Voix du studio · masculine</option>${voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === state.voix.voiceURI ? "selected" : ""}>Appareil : ${esc(v.name)}${{ femme: " · féminine", homme: " · masculine" }[genreVoix(v)] || ""}</option>`).join("")}</select></div>
       ${voices.length && !state.voix.voiceURI && genreVoix(pickVoice()) === (state.avatar === "homme" ? "femme" : "homme") ? `<p class="muted" style="font-size:.85rem">Aucune voix française ${state.avatar === "homme" ? "masculine" : "féminine"} n'est installée sur cet appareil. Tu peux en ajouter une dans ses réglages (iPhone : Accessibilité, puis les voix du contenu énoncé).</p>` : ""}
       <div class="form-row"><label for="v-rate">Vitesse de lecture : <span id="v-rate-l">${state.voix.vitesse}</span></label>
         <input type="range" id="v-rate" min="0.7" max="1.2" step="0.02" value="${state.voix.vitesse}"/></div>
@@ -758,8 +760,10 @@ function renderProfil() {
         <div class="form-row"><label for="b-out">Expiration (s)</label><input type="number" id="b-out" min="2" max="14" value="${state.souffle.expire}"/></div>
       </div>
       <div class="row" style="margin-top:12px"><button class="btn ghost small" id="v-test">${icon("listen")} Tester la voix</button></div>
-      <p class="muted" style="font-size:.85rem;margin-top:8px">Tu n'entends rien ? Coupe le mode silencieux de l'iPhone, monte le volume pendant que la voix parle, et vérifie que le son ne part pas vers des écouteurs ou une enceinte.</p>
-      <button class="btn ghost small" id="v-journal" style="margin-top:8px">Copier le journal de la voix</button>
+      <p class="muted" style="font-size:.85rem;margin-top:8px">Tu n'entends rien ? Monte le volume pendant que la voix parle, et vérifie que le son ne part pas vers des écouteurs ou une enceinte.</p>
+      <div class="row" style="margin-top:8px"><button class="btn ghost small" id="v-garder">Garder la voix hors connexion (23 Mo)</button>
+      <button class="btn ghost small" id="v-journal">Copier le journal de la voix</button></div>
+      <p class="muted" style="font-size:.8rem;margin-top:8px">Voix du studio créées avec Piper, d'après les corpus SIWIS (CC BY 4.0) et UPMC Pierre (CC BY-SA 4.0). <a href="assets/voix/LICENCE.txt" target="_blank" rel="noopener">Licences</a></p>
       <h3 style="margin-top:20px">Principes de respiration</h3>
       <ul class="muted" style="font-size:.92rem">${PRINCIPES.respiration.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
     </section>
@@ -803,13 +807,22 @@ function renderProfil() {
   };
   const bind = (sel, fn, ev = "change") => view.querySelector(sel)?.addEventListener(ev, (e) => { fn(e.target); save(); });
   bind("#v-on", (t) => (state.voix.active = t.checked));
-  bind("#v-voice", (t) => (state.voix.voiceURI = t.value));
+  bind("#v-voice", (t) => { state.voix.voiceURI = t.value; preparer(); view.querySelector("#v-garder").hidden = !voixChoisie(); });
   bind("#v-rate", (t) => { state.voix.vitesse = +t.value; view.querySelector("#v-rate-l").textContent = t.value; }, "input");
   bind("#b-in", (t) => (state.souffle.inspire = Math.min(10, Math.max(2, +t.value || 4))));
   bind("#b-out", (t) => (state.souffle.expire = Math.min(14, Math.max(2, +t.value || 6))));
   bind("#ia-key", (t) => (state.ia.cle = t.value.trim()));
   bind("#ia-model", (t) => (state.ia.modele = t.value.trim() || "claude-sonnet-5-5"));
   view.querySelector("#v-journal").onclick = () => navigator.clipboard.writeText(`Version ${APP_VERSION}\n${journalVoix()}`).then(() => toast("Journal copié : colle-le dans un message."), () => toast("Copie impossible sur cet appareil."));
+  const garder = view.querySelector("#v-garder");
+  garder.hidden = !voixChoisie();
+  garder.onclick = async () => {
+    garder.disabled = true;
+    const manque = await garderVoix(allPostures().map((p) => p.id), (n, total) => (garder.textContent = `Enregistrement… ${Math.round((n / total) * 100)} %`));
+    garder.disabled = false;
+    garder.textContent = manque ? "Réessayer d'enregistrer la voix" : "Voix gardée sur cet appareil";
+    toast(manque ? "Il manque une partie de la voix : vérifie ta connexion." : "La voix fonctionne maintenant hors connexion.");
+  };
   view.querySelector("#v-test").onclick = () => { stopSpeaking(); speak("Inspire profondément… et expire longuement.", { force: true }); };
   view.querySelector("#restore").onchange = async (e) => {
     try { const r = restoreData(JSON.parse(await e.target.files[0].text())); toast(messageRestauration(r)); renderProfil(); }
@@ -830,3 +843,4 @@ document.getElementById("theme-toggle").onclick = () => {
 };
 
 router();
+preparer(); // phrases communes

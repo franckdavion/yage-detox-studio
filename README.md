@@ -79,6 +79,7 @@ js/posture.js           comparaison des angles de l'élève et du coach, note et
 js/corps.js             personnage dessiné de secours (sans WebGL)
 js/vendor/              three.js r170 (licence MIT), MediaPipe Tasks Vision 1.4.0 (Apache 2.0, envoi de statistiques supprimé)
 assets/camera/          modèle de détection du corps (MediaPipe Pose Landmarker lite, Apache 2.0)
+assets/voix/            voix enregistrées avec Piper (SIWIS CC BY 4.0, UPMC Pierre CC BY-SA 4.0)
 assets/coach/           coachs femme et homme (MakeHuman / MPFB, CC0)
 js/eyes.js              visage guide du yoga des yeux
 ```

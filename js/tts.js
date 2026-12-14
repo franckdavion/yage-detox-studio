@@ -1,5 +1,6 @@
-// Guidage vocal — Web Speech API (synthèse vocale native du navigateur, en français)
+// Guidage vocal : voix enregistrées (js/voix.js), et voix de l'appareil (Web Speech API) en secours
 import { state } from "./store.js";
+import { preparer, voixChoisie, phraseEnregistree, paquetsPrets, debloquerLecteur, jouer, arreterLecteur, suspendreLecteur, reprendreLecteur, positionLecteur, lecteurEnPause } from "./voix.js";
 
 const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
 let voices = [];
@@ -15,7 +16,7 @@ if (synth) {
   synth.addEventListener?.("voiceschanged", loadVoices);
 }
 
-export const ttsSupported = !!synth;
+export const ttsSupported = !!synth || typeof Audio !== "undefined";
 
 export function frenchVoices() {
   loadVoices();
@@ -55,7 +56,9 @@ export function pickVoice() {
 let debit = 1;
 const brut = (t) => 250 + t.length * 58 + (t.match(/[.,;:…!?]/g)?.length || 0) * 190;
 const allure = () => state.voix.vitesse * Math.min(1.25, Math.max(0.85, state.vitesseLecture || 1)); // la vitesse du lecteur module la voix, dans des limites naturelles
-export const dureeParole = (t) => (brut(t) / allure()) * debit;
+// Voix enregistrées : leur rythme naturel correspond au réglage par défaut (0,92)
+const allureAudio = () => Math.min(1.5, Math.max(0.7, allure() / 0.92));
+export const dureeParole = (t) => { const s = phraseEnregistree(t); return s ? s.ms / allureAudio() : (brut(t) / allure()) * debit; };
 
 export const IOS = typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
@@ -65,14 +68,16 @@ const file = [];
 let courante = null, enPause = false, coupure = -1e9, debloquee = false, secours = false;
 const journal = []; // derniers évènements, pour comprendre une panne sur un appareil donné
 const noter = (quoi) => { journal.push(`${(performance.now() / 1000).toFixed(1)} ${quoi}`); if (journal.length > 60) journal.shift(); };
-export const journalVoix = () => [`${navigator.userAgent}`, `voix : ${pickVoice()?.name || "par défaut"}${secours ? " (secours)" : ""}`, ...journal].join("\n");
+export const journalVoix = () => [`${navigator.userAgent}`, `voix : ${voixChoisie() ? "enregistrée, " + voixChoisie() : pickVoice()?.name || "par défaut"}${secours ? " (secours)" : ""}`, ...journal].join("\n");
 
 // Lit une liste de phrases à la suite. « surPhrase(i) » est appelé au moment où la phrase i commence vraiment.
 // Renvoie une promesse résolue à la fin (ou à l'annulation).
 export function speak(texts, { force = false, surPhrase = null } = {}) {
-  if (!synth || (!state.voix.active && !force)) return Promise.resolve();
+  if (!ttsSupported || (!state.voix.active && !force)) return Promise.resolve();
   const parts = (Array.isArray(texts) ? texts : [texts]).filter(Boolean);
   if (!parts.length) return Promise.resolve();
+  debloquerLecteur();
+  preparer(); // phrases communes de la voix du moment
   return new Promise((resolve) => {
     parts.forEach((t, i) => file.push({ t, essais: 0, debut: 0, surDebut: () => surPhrase?.(i), fin: i === parts.length - 1 ? resolve : null }));
     if (!courante) suivante();
@@ -86,12 +91,57 @@ function suivante() {
 }
 function terminer(p) {
   clearTimeout(p.garde);
+  clearInterval(p.ronde);
   p.u = null;
   if (courante === p) courante = null;
   p.fin?.();
 }
 
+// Voix enregistrée si la phrase existe, sinon voix de l'appareil (livres importés, hors connexion…)
 function dire(p) {
+  const son = p.sansAudio ? null : phraseEnregistree(p.t);
+  if (son) return direEnregistree(p, son);
+  const attente = p.sansAudio || p.attendue ? null : paquetsPrets();
+  if (attente) {
+    p.attendue = true;
+    const u = (p.u = {}); // jeton : une interruption annule l'attente
+    attente.then(() => { if (p.u === u) dire(p); });
+    return;
+  }
+  if (!synth) { p.annoncee || ((p.annoncee = true), p.surDebut()); terminer(p); return suivante(); }
+  direSynthese(p);
+}
+
+function direEnregistree(p, son) {
+  const u = (p.u = { audio: true }), vrai = (f) => (e) => { if (p.u === u) f(e); };
+  p.son = son;
+  p.debut = 0;
+  garder(p, 3500);
+  jouer(son, allureAudio(), {
+    debut: vrai(() => {
+      if (!p.debut) noter(`début audio « ${p.t.slice(0, 28)} »`);
+      p.debut = performance.now();
+      if (!p.annoncee) { p.annoncee = true; p.surDebut(); }
+      garder(p, (son.ms - positionLecteur()) / allureAudio() + 2500);
+      clearInterval(p.ronde);
+      let arret = 0;
+      p.ronde = setInterval(() => { // mise en pause par le système (appel, changement de sortie audio) : on repart où l'on était
+        if (p.u !== u) return clearInterval(p.ronde);
+        arret = !enPause && !document.hidden && lecteurEnPause() ? arret + 1 : 0;
+        if (arret !== 2) return;
+        if (positionLecteur() > son.ms - 250) { noter("fin audio non annoncée"); terminer(p); return suivante(); }
+        p.reprises = (p.reprises || 0) + 1;
+        if (p.reprises > 4) { noter("audio trop souvent interrompu"); terminer(p); return suivante(); }
+        noter("audio interrompu, reprise");
+        reprendreLecteur()?.catch(() => {});
+      }, 300);
+    }),
+    fin: vrai(() => { noter("fin audio"); terminer(p); suivante(); }),
+    erreur: vrai((e) => { noter(`audio refusé : ${e}`); p.sansAudio = true; clearTimeout(p.garde); dire(p); }),
+  });
+}
+
+function direSynthese(p) {
   const u = new SpeechSynthesisUtterance(p.t), voix = secours ? null : pickVoice();
   p.u = u; // gardée en mémoire : sinon certains navigateurs l'oublient et n'annoncent jamais sa fin
   p.debut = 0;
@@ -133,16 +183,23 @@ function dire(p) {
 
 function garder(p, ms) {
   clearTimeout(p.garde);
-  p.garde = setTimeout(() => { if (courante === p && !enPause) { noter(`bloquée (parle ${+synth.speaking}, attend ${+synth.pending}, pause ${+synth.paused})`); rattraper(p); } }, ms);
+  p.garde = setTimeout(() => { if (courante === p && !enPause) { noter(p.u?.audio ? "audio bloqué" : `bloquée (parle ${+!!synth?.speaking}, attend ${+!!synth?.pending}, pause ${+!!synth?.paused})`); rattraper(p); } }, ms);
 }
 
 // Phrase bloquée ou refusée : on libère la voix et on la redit une fois ; jamais partie, on essaie la voix par défaut de l'appareil
 function rattraper(p) {
   clearTimeout(p.garde);
   const entendue = p.debut && performance.now() - p.debut > dureeParole(p.t) * 0.8;
+  if (p.u?.audio) { // le lecteur audio n'avance plus : une nouvelle tentative, puis la voix de l'appareil
+    arreterLecteur();
+    if (p.essais++) p.sansAudio = true;
+    p.u = null;
+    if (entendue) { terminer(p); return suivante(); }
+    return dire(p);
+  }
   if (!p.debut && !debloquee) secours = true;
   p.u = null;
-  synth.cancel();
+  synth?.cancel();
   coupure = performance.now();
   if (p.essais++ < 1 && !entendue) { setTimeout(() => { if (courante === p && !enPause) dire(p); }, 200); return; }
   if (!p.annoncee) {
@@ -158,32 +215,41 @@ function rattraper(p) {
 }
 
 export function stopSpeaking() {
-  if (!synth) return;
-  if (courante || synth.speaking || synth.pending) {
+  if (courante || synth?.speaking || synth?.pending) {
     const tout = [courante, ...file.splice(0)].filter(Boolean);
     courante = null;
-    for (const p of tout) { p.u = null; clearTimeout(p.garde); }
-    synth.cancel();
-    coupure = performance.now();
+    for (const p of tout) { p.u = null; clearTimeout(p.garde); clearInterval(p.ronde); }
+    arreterLecteur();
+    if (synth?.speaking || synth?.pending) { synth.cancel(); coupure = performance.now(); }
     for (const p of tout) p.fin?.();
   }
   enPause = false;
 }
 // La pause du navigateur laisse parfois la voix muette pour de bon (Safari, Chrome) : on arrête la phrase, et on la relit à la reprise
 export function pauseSpeaking() {
-  if (!synth || enPause) return;
+  if (enPause) return;
   enPause = true;
-  if (courante) { clearTimeout(courante.garde); courante.u = null; }
-  synth.cancel();
+  if (!courante) return;
+  clearTimeout(courante.garde);
+  if (courante.u?.audio) return suspendreLecteur(); // l'enregistrement, lui, reprend exactement où il s'est arrêté
+  courante.u = null;
+  synth?.cancel();
   coupure = performance.now();
 }
 export function resumeSpeaking() {
   if (!enPause) return;
   enPause = false;
-  if (courante) dire(courante); else suivante();
+  if (!courante) return suivante();
+  const p = courante;
+  p.attendue = false;
+  if (p.u?.audio && p.debut) {
+    garder(p, p.son.ms / allureAudio() + 2500);
+    reprendreLecteur()?.catch(() => { p.u = null; dire(p); });
+  } else dire(p);
 }
 export const isSpeaking = () => !!courante || file.length > 0;
 // Temps de parole restant pour la phrase en cours (ms)
 export function resteParole() {
+  if (courante?.u?.audio && courante.debut) return Math.max(100, (courante.son.ms - positionLecteur()) / allureAudio());
   return courante?.debut ? Math.max(150, dureeParole(courante.t) - (performance.now() - courante.debut)) : 0;
 }

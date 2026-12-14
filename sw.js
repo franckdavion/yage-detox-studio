@@ -1,7 +1,8 @@
 // Service worker : permet d'ouvrir l'app et de pratiquer hors connexion.
 // Pense à changer VERSION à chaque mise à jour des fichiers pour rafraîchir le cache.
-const VERSION = "yds-v32";
+const VERSION = "yds-v33";
 const CAMERA = "yds-camera-1"; // à changer seulement si le moteur de la caméra est mis à jour
+const VOIX = "yds-voix-1"; // à changer seulement quand les voix sont réenregistrées
 const FILES = [
   "./",
   "index.html",
@@ -10,6 +11,7 @@ const FILES = [
   "js/app.js",
   "js/store.js",
   "js/tts.js",
+  "js/voix.js",
   "js/ui.js",
   "js/player.js",
   "js/sequences.js",
@@ -100,7 +102,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== CAMERA).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== CAMERA && k !== VOIX).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -116,6 +118,11 @@ self.addEventListener("fetch", (e) => {
   // Moteur de la caméra (20 Mo, versions figées) : gardé dès la première activation, sans retéléchargement
   if (url.origin === location.origin && /\/(vendor\/mediapipe|assets\/camera)\//.test(url.pathname)) {
     e.respondWith(caches.open(CAMERA).then((c) => c.match(req.url).then((r) => r || fetch(req).then((res) => { if (res.ok) c.put(req.url, res.clone()); return res; }))));
+    return;
+  }
+  // Voix enregistrées : gardées après la première écoute. Hors connexion et jamais écoutée : erreur, la voix de l'appareil prend le relais
+  if (url.origin === location.origin && url.pathname.endsWith(".voix")) {
+    e.respondWith(caches.open(VOIX).then((c) => c.match(req.url).then((r) => r || fetch(req).then((res) => { if (res.ok) c.put(req.url, res.clone()).catch(() => {}); return res; }))));
     return;
   }
   // Réseau d'abord (pour recevoir les mises à jour), cache en secours hors ligne

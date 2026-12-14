@@ -29,7 +29,7 @@ const COTE = { r: "droit", l: "gauche" }, COTE_F = { r: "droite", l: "gauche" };
 const CONSEILS = {
   coude: { plus: (c) => `Plie un peu plus le coude ${COTE[c]}.`, moins: (c) => `Allonge un peu plus le bras ${COTE[c]}.` },
   epaule: { plus: (c) => `Rapproche le bras ${COTE[c]} du buste.`, moins: (c) => `Éloigne un peu plus le bras ${COTE[c]} du buste.` },
-  hanche: { plus: (c) => `Rapproche un peu le buste et la cuisse ${COTE_F[c]}.`, moins: (c) => `Ouvre un peu plus la hanche ${COTE[c]}.` },
+  hanche: { plus: (c) => `Rapproche un peu le buste et la cuisse ${COTE_F[c]}.`, moins: (c) => `Ouvre un peu plus la hanche ${COTE_F[c]}.` },
   genou: { plus: (c) => `Plie un peu plus le genou ${COTE[c]}.`, moins: (c) => `Allonge un peu plus la jambe ${COTE_F[c]}.` },
   buste: { plus: () => "Redresse un peu le buste.", moins: () => "Incline un peu plus le buste." },
 };
@@ -63,4 +63,11 @@ export function evaluer(corps, references, cote) {
   const eleve = mesurer(corps);
   const notes = references.map(({ cible, depart }) => (cote === "gauche" ? comparer(eleve, miroir(cible), miroir(depart)) : comparer(eleve, cible, depart)));
   return notes.reduce((a, b) => ((b.score ?? -1) > (a.score ?? -1) ? b : a));
+}
+
+// Toutes les phrases possibles, pour enregistrer les voix (.claude/phrases.mjs)
+export function tousConseils() {
+  const l = ["Recule un peu : je dois voir ton corps en entier."];
+  for (const c of Object.values(CONSEILS)) for (const f of Object.values(c)) for (const cote of ["r", "l"]) { const t = f(cote); l.push(t, "Si c'est confortable : " + t[0].toLowerCase() + t.slice(1)); }
+  return [...new Set(l)];
 }

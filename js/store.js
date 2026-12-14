@@ -39,6 +39,12 @@ if (!state.voix.suitCoach) {
   state.voix.suitCoach = true;
 }
 
+// Version 33 : voix enregistrées. Une voix d'appareil choisie auparavant repasse une seule fois en « Automatique ».
+if (!state.voix.studio) {
+  state.voix.voiceURI = "";
+  state.voix.studio = true;
+}
+
 export function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
