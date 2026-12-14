@@ -1,9 +1,9 @@
 // Lecteur de séance : installation guidée → tenue minutée avec souffle → sortie → posture suivante.
 // Deux modes : « statique » (Yin, minuteur long) et « flux » (styles dynamiques, compteur de respirations).
 import { state, save, matchedAdaptations } from "./store.js";
-import { speak, stopSpeaking, pauseSpeaking, resumeSpeaking, isSpeaking, resteParole, dureeParole } from "./tts.js";
+import { speak, stopSpeaking, pauseSpeaking, resumeSpeaking, isSpeaking, resteParole, dureeParole, reveillerSon, rendreSon, IOS } from "./tts.js";
 import { Geste, planDe, enMiroir, sansChangement } from "./gestes.js";
-import { esc, fmt, icon, postureFigure } from "./ui.js";
+import { esc, fmt, icon, postureFigure, toast } from "./ui.js";
 import { createCharacter } from "./animation.js";
 import { videoFor } from "./data/videos.js";
 import { legendeMuscles } from "./ui.js";
@@ -206,7 +206,19 @@ class Session {
     document.addEventListener("keydown", this.reveiller);
     this.reveiller();
     // L'écran reste allumé, même après un passage par une autre app
-    this.onRetour = () => { if (!document.hidden) this.requestWakeLock(); };
+    this.onRetour = () => {
+      if (document.hidden) return;
+      this.requestWakeLock();
+      if (!this.paused) reveillerSon();
+    };
+    this.onMuette = () => toast("La voix ne répond pas. Monte le volume, coupe le mode silencieux, puis rouvre l'app.", 7000);
+    window.addEventListener("voix-muette", this.onMuette);
+    if (IOS && state.voix.active && !state.conseilSon) { // une seule fois
+      state.conseilSon = true;
+      save();
+      toast("Pas de son ? Coupe le mode silencieux et monte le volume.", 6000);
+    }
+    reveillerSon();
     document.addEventListener("visibilitychange", this.onRetour);
     document.body.style.overflow = "hidden";
     this.requestWakeLock();
@@ -315,6 +327,8 @@ class Session {
     this.camera = null;
     cancelAnimationFrame(this.raf);
     stopSpeaking();
+    rendreSon();
+    window.removeEventListener("voix-muette", this.onMuette);
     document.removeEventListener("keydown", this.onKey);
     document.removeEventListener("keydown", this.reveiller);
     document.removeEventListener("visibilitychange", this.onRetour);
@@ -446,7 +460,7 @@ class Session {
     if (!state.voix.active) return this.lireEnSilence();
     speak(phrases.map((p) => p[0]), { surPhrase: (i) => { if (this.deroule === d && this.waitingVoice) this.direPhrase(i); } }).then(() => {
       if (this.deroule !== d || !this.waitingVoice) return;
-      if (d.i < phrases.length - 1 && this.elapsed < 1500) return this.lireEnSilence(); // voix refusée par l'appareil
+      if (d.i === -1) return this.lireEnSilence(); // voix refusée par l'appareil
       this.waitingVoice = false;
       this.finirDeroule();
     });
@@ -736,6 +750,7 @@ let actx;
 function chime(freq = 528, len = 1.8) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state !== "running") actx.resume?.(); // l'iPhone suspend le son après un appel ou un passage par une autre app
     const t = actx.currentTime;
     [1, 2.01, 3.02].forEach((h, i) => {
       const o = actx.createOscillator();
