@@ -21,7 +21,7 @@ import { composer, totalSeconds } from "./sequences.js";
 import { OBJECTIFS } from "./data/objectifs.js";
 import { importFiles, importJSON, removeBook } from "./import.js";
 
-export const APP_VERSION = "27 · étirements et yin, gestes plus naturels";
+export const APP_VERSION = "28 · grand écran pour la télé";
 // Contrôle au démarrage : chaque étirement respecte le modèle (console du navigateur)
 verifierEtirements(POSTURES_ETIREMENTS, POSES);
 const view = document.getElementById("view");
@@ -757,6 +757,16 @@ function renderProfil() {
       <p class="muted" style="font-size:.9rem">Clé API Claude utilisée uniquement pour l'import de livres. Elle reste stockée dans ce navigateur et n'est jamais envoyée ailleurs qu'à l'API d'Anthropic.</p>
       <div class="form-row"><label for="ia-key">Clé API</label><input type="password" id="ia-key" autocomplete="off" placeholder="sk-ant-…" value="${esc(state.ia.cle)}"/></div>
       <div class="form-row"><label for="ia-model">Modèle</label><input id="ia-model" value="${esc(state.ia.modele)}"/></div>
+    </section>
+    <section class="section glass panel">
+      <h2>Sur ta télé</h2>
+      <p class="muted" style="font-size:.9rem">Avec une Apple TV, ou une télé compatible AirPlay, sur le même Wi-Fi :</p>
+      <ol class="muted" style="font-size:.92rem">
+        <li>Sur ton iPhone ou ton iPad, ouvre le Centre de contrôle et touche « Recopie de l'écran ».</li>
+        <li>Choisis ton Apple TV.</li>
+        <li>Désactive le verrouillage de la rotation, lance ta séance et couche l'appareil : la coach passe en grand.</li>
+      </ol>
+      <p class="muted" style="font-size:.85rem;margin-top:8px">Les boutons s'effacent tout seuls au bout de quelques secondes. Touche l'écran pour les retrouver.</p>
     </section>
     <section class="section glass panel">
       <h2>Données</h2>

@@ -103,3 +103,8 @@ defineEtirement({
 - Pilates : `js/data/pilates.js` (`definePilates`, poses `pil…` dans `js/animation.js`).
 - Yoga sur chaise : `js/data/chaise.js` ; Yoga des yeux : `js/data/yeux.js` + visage guide `js/eyes.js`.
   Pour ces deux guides tiers : contenu reformulé, illustrations non reproduites.
+
+## Grand écran (télé, appareil couché)
+
+- L'Apple TV n'a pas de navigateur : l'app s'y affiche par AirPlay (recopie de l'écran). Le lecteur passe en grand format dès que l'écran est couché
+  (fin de `css/styles.css`, règles en `vmin`) ; les boutons s'effacent après 5 s (`au-calme`, `js/player.js`). Vérifier tout changement du lecteur en 1920 × 1080, 844 × 390 et 390 × 844.

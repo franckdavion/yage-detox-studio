@@ -196,6 +196,19 @@ class Session {
       if (e.key === "ArrowRight") this.skip();
     };
     document.addEventListener("keydown", this.onKey);
+    // Grand écran (télé, appareil couché) : les boutons s'effacent quand on ne touche plus à rien
+    let repos;
+    this.reveiller = () => {
+      el.classList.remove("au-calme");
+      clearTimeout(repos);
+      repos = setTimeout(() => el.classList.add("au-calme"), 5000);
+    };
+    for (const ev of ["pointerdown", "pointermove", "focusin"]) el.addEventListener(ev, this.reveiller);
+    document.addEventListener("keydown", this.reveiller);
+    this.reveiller();
+    // L'écran reste allumé, même après un passage par une autre app
+    this.onRetour = () => { if (!document.hidden) this.requestWakeLock(); };
+    document.addEventListener("visibilitychange", this.onRetour);
     document.body.style.overflow = "hidden";
     this.requestWakeLock();
     this.startPhase("installation");
@@ -300,6 +313,8 @@ class Session {
     cancelAnimationFrame(this.raf);
     stopSpeaking();
     document.removeEventListener("keydown", this.onKey);
+    document.removeEventListener("keydown", this.reveiller);
+    document.removeEventListener("visibilitychange", this.onRetour);
     document.body.style.overflow = "";
     this.wakeLock?.release?.().catch(() => {});
     this.el?.remove();

@@ -487,3 +487,58 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cam-note[data-niveau="ajuster"] { border-color: #c8553d; }
 .ctrl.cam-btn[aria-pressed="false"] { opacity: 1; }
 .ctrl.cam-btn.indispo { opacity: .4; }
+
+/* ---------- Lecteur en grand écran : télé (AirPlay), ordinateur, téléphone ou tablette couchés ----------
+   La coach occupe l'écran, les textes tiennent à gauche. Tailles en vmin : même lisibilité à toutes les échelles. */
+@media (orientation: landscape) and (min-width: 560px) and (min-aspect-ratio: 5/4) {
+  .player:not(.avec-camera) { overflow: hidden; --marge: max(4vmin, env(safe-area-inset-left)); }
+  .player:not(.avec-camera) .scene, .player:not(.avec-camera) .dial, .player:not(.avec-camera) .dial .center { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; display: block; }
+  .player:not(.avec-camera) .dial > svg { display: none; }
+  .player:not(.avec-camera) .dial-visual { inset: 0; border-radius: 0; box-shadow: none; transform: none !important; }
+  .player:not(.avec-camera) .dial-visual::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(90deg, var(--linen) 0%, color-mix(in srgb, var(--linen) 94%, transparent) 30%, color-mix(in srgb, var(--linen) 55%, transparent) 41%, transparent 54%),
+      linear-gradient(180deg, color-mix(in srgb, var(--linen) 45%, transparent), transparent 16%); }
+  .player:not(.avec-camera) .dial-visual .pose-figure, .player:not(.avec-camera) .dial-visual .coach3d .pose-figure { inset: 10% 2% 0 38%; width: 60%; height: 90%; }
+  .player:not(.avec-camera) .dial-visual .pfig-photo { inset: 14% 4% 8% 42%; width: 54%; height: 78%; }
+  .player:not(.avec-camera) .dial-visual .pose-label { display: none; }
+  .player:not(.avec-camera) .dial-namaste { padding-left: 38%; font-size: 24vmin; }
+  /* Le souffle : un halo qui grandit et se retire au pied du tapis */
+  .player:not(.avec-camera) .breath-orb { inset: auto auto 5vmin 41vw; width: 12vmin; height: 12vmin; z-index: 2; }
+
+  .player:not(.avec-camera) .player-top { position: relative; z-index: 4; padding: 2.4vmin var(--marge); }
+  .player:not(.avec-camera) .player-top > .eyebrow { text-align: left; font-size: clamp(.68rem, 2vmin, 1.5rem); padding: 0 1.6vmin; }
+  .player:not(.avec-camera) .player-progress { position: relative; z-index: 4; padding: 0 var(--marge); }
+  .player:not(.avec-camera) .player-main { width: 39vw; min-height: 0; align-items: flex-start; justify-content: center; text-align: left; gap: 1.8vmin; padding: 1vmin 0 3vmin var(--marge); }
+  .player:not(.avec-camera) .player-main > :not(.scene) { position: relative; z-index: 3; }
+  .player:not(.avec-camera) .phase { font-size: clamp(.66rem, 2.1vmin, 1.6rem); }
+  .player:not(.avec-camera) .player-title h2 { font-size: clamp(1.35rem, 6.2vmin, 5.4rem); line-height: 1.05; }
+  .player:not(.avec-camera) .player-title .serif { font-size: clamp(.8rem, 2.6vmin, 2rem) !important; }
+  .player:not(.avec-camera) .dial-readout { align-items: flex-start; margin: 0; }
+  .player:not(.avec-camera) .dial-readout .dial-time { font-size: clamp(2rem, 11vmin, 9rem); line-height: 1; }
+  .player:not(.avec-camera) .dial-readout .dial-time.word { font-size: clamp(1.3rem, 5.4vmin, 4.6rem); }
+  .player:not(.avec-camera) .dial-breath { font-size: clamp(.72rem, 2.6vmin, 2rem); }
+  .player:not(.avec-camera) .legende-muscles { justify-content: flex-start; font-size: clamp(.72rem, 2.2vmin, 1.6rem); }
+  .player:not(.avec-camera) .voicewave { display: none; }
+  .player:not(.avec-camera) .cue-text { margin: 0; max-width: 100%; min-height: 4.05em; font-size: clamp(1rem, 4.1vmin, 3.4rem); line-height: 1.35; }
+  .player:not(.avec-camera) .ptimeline { width: 34vw; margin: 0; }
+  .player:not(.avec-camera) .pt-times { font-size: clamp(.7rem, 2vmin, 1.5rem); margin-top: 0; }
+  .player:not(.avec-camera) .controls { gap: 1.8vmin; }
+  .player:not(.avec-camera) .ctrl { width: clamp(44px, 7vmin, 84px); height: clamp(44px, 7vmin, 84px); }
+  .player:not(.avec-camera) .ctrl.main { width: clamp(54px, 9vmin, 108px); height: clamp(54px, 9vmin, 108px); }
+  .player:not(.avec-camera) .next-up { font-size: clamp(.72rem, 2.1vmin, 1.5rem); }
+  .player:not(.avec-camera) .dial-visual .coach-tour, .player:not(.avec-camera) .dial-visual .coach-muscles { left: auto; margin: 0; z-index: 3; bottom: 4vmin; right: max(4vmin, env(safe-area-inset-right)); background: var(--glass-strong); color: var(--ink); filter: none; opacity: 1; }
+  .player:not(.avec-camera) .dial-visual .coach-muscles { right: calc(max(4vmin, env(safe-area-inset-right)) + 56px); }
+  .player:not(.avec-camera).paused .dial::after { left: 69%; bottom: 6vmin; font-size: clamp(.72rem, 2.2vmin, 1.6rem); }
+
+  /* Sans toucher l'écran quelques secondes, il ne reste que la coach, le souffle et les consignes */
+  .player:not(.avec-camera) .player-top, .player:not(.avec-camera) .controls, .player:not(.avec-camera) .coach-tour, .player:not(.avec-camera) .coach-muscles { transition: opacity .6s ease; }
+  .player.au-calme:not(.avec-camera):not(.paused) { cursor: none; }
+  .player.au-calme:not(.avec-camera):not(.paused) :is(.player-top, .controls, .dial-visual .coach-tour, .dial-visual .coach-muscles) { opacity: 0; pointer-events: none; }
+}
+/* Téléphone couché : peu de hauteur, on garde l'essentiel */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  .player:not(.avec-camera) .player-title .serif, .player:not(.avec-camera) .next-up { display: none; }
+  .player:not(.avec-camera) .player-top { padding: 8px var(--marge); }
+  .player:not(.avec-camera) .player-main { gap: 5px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .player:not(.avec-camera) .cue-text { min-height: 2.7em; }
+}
