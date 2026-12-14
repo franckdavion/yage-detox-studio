@@ -16,13 +16,13 @@ import { videoFor } from "./data/videos.js";
 // Zones (étirements) et catégories (Pilates) partagent le même filtre
 const ZONES = { ...ZONES_ETIR, ...CATEGORIES_PILATES };
 const ZONES_PAR_LIVRE = { etirements: ZONES_ETIR, pilates: CATEGORIES_PILATES };
-import { speak, stopSpeaking, rendreSon, ttsSupported, frenchVoices, genreVoix, pickVoice, dureeParole } from "./tts.js";
+import { speak, stopSpeaking, journalVoix, ttsSupported, frenchVoices, genreVoix, pickVoice, dureeParole } from "./tts.js";
 import { Geste, planDe } from "./gestes.js";
 import { composer, totalSeconds } from "./sequences.js";
 import { OBJECTIFS } from "./data/objectifs.js";
 import { importFiles, importJSON, removeBook } from "./import.js";
 
-export const APP_VERSION = "31 · son plus sûr sur iPhone";
+export const APP_VERSION = "32 · voix surveillée phrase par phrase";
 // Contrôle au démarrage : chaque étirement respecte le modèle (console du navigateur)
 verifierEtirements(POSTURES_ETIREMENTS, POSES);
 const view = document.getElementById("view");
@@ -45,7 +45,6 @@ let stopViewAnims = [];
 function router() {
   closePlayer(); // changer de page ferme le lecteur (bouton retour du téléphone, liens…)
   stopSpeaking();
-  rendreSon();
   stopViewAnims.forEach((f) => f());
   stopViewAnims = [];
   const h = location.hash || "#/";
@@ -423,7 +422,7 @@ function renderPosture(id) {
       if (anim.suivi !== suivi) return;
       marquer(i - 1);
       if (p.entree[i - 1]) geste.aller(plan.entree[Math.min(i - 1, plan.entree.length - 1)], performance.now() - t0, dureeParole(p.entree[i - 1]));
-    } }).then(() => { if (anim.suivi === suivi) { anim.suivi = null; marquer(-1); rendreSon(); } });
+    } }).then(() => { if (anim.suivi === suivi) { anim.suivi = null; marquer(-1); } });
   });
   view.onclick = (e) => {
     const c = e.target.closest("[data-contrainte]");
@@ -760,6 +759,7 @@ function renderProfil() {
       </div>
       <div class="row" style="margin-top:12px"><button class="btn ghost small" id="v-test">${icon("listen")} Tester la voix</button></div>
       <p class="muted" style="font-size:.85rem;margin-top:8px">Tu n'entends rien ? Coupe le mode silencieux de l'iPhone, monte le volume pendant que la voix parle, et vérifie que le son ne part pas vers des écouteurs ou une enceinte.</p>
+      <button class="btn ghost small" id="v-journal" style="margin-top:8px">Copier le journal de la voix</button>
       <h3 style="margin-top:20px">Principes de respiration</h3>
       <ul class="muted" style="font-size:.92rem">${PRINCIPES.respiration.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
     </section>
@@ -809,7 +809,8 @@ function renderProfil() {
   bind("#b-out", (t) => (state.souffle.expire = Math.min(14, Math.max(2, +t.value || 6))));
   bind("#ia-key", (t) => (state.ia.cle = t.value.trim()));
   bind("#ia-model", (t) => (state.ia.modele = t.value.trim() || "claude-sonnet-5-5"));
-  view.querySelector("#v-test").onclick = () => { stopSpeaking(); speak("Inspire profondément… et expire longuement.", { force: true }).then(rendreSon); };
+  view.querySelector("#v-journal").onclick = () => navigator.clipboard.writeText(`Version ${APP_VERSION}\n${journalVoix()}`).then(() => toast("Journal copié : colle-le dans un message."), () => toast("Copie impossible sur cet appareil."));
+  view.querySelector("#v-test").onclick = () => { stopSpeaking(); speak("Inspire profondément… et expire longuement.", { force: true }); };
   view.querySelector("#restore").onchange = async (e) => {
     try { const r = restoreData(JSON.parse(await e.target.files[0].text())); toast(messageRestauration(r)); renderProfil(); }
     catch { toast("Sauvegarde illisible"); }

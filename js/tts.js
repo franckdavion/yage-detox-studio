@@ -57,10 +57,15 @@ const brut = (t) => 250 + t.length * 58 + (t.match(/[.,;:…!?]/g)?.length || 0)
 const allure = () => state.voix.vitesse * Math.min(1.25, Math.max(0.85, state.vitesseLecture || 1)); // la vitesse du lecteur module la voix, dans des limites naturelles
 export const dureeParole = (t) => (brut(t) / allure()) * debit;
 
-const enCours = new Set(); // phrases confiées au navigateur et pas encore finies
-const groupes = new Set(); // de quoi relire, après une pause, ce qui n'a pas été dit
-let phrase = null; // celle que l'on entend : { texte, debut }
-let silence = 0, enPause = false;
+export const IOS = typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+
+// Les phrases sont confiées au navigateur une par une, jamais en file : sur iPhone, une phrase coupée par le système
+// n'annonce pas sa fin, et toutes les suivantes resteraient muettes. Chacune est surveillée, relancée une fois, puis passée.
+const file = [];
+let courante = null, enPause = false, coupure = -1e9, debloquee = false, secours = false;
+const journal = []; // derniers évènements, pour comprendre une panne sur un appareil donné
+const noter = (quoi) => { journal.push(`${(performance.now() / 1000).toFixed(1)} ${quoi}`); if (journal.length > 60) journal.shift(); };
+export const journalVoix = () => [`${navigator.userAgent}`, `voix : ${pickVoice()?.name || "par défaut"}${secours ? " (secours)" : ""}`, ...journal].join("\n");
 
 // Lit une liste de phrases à la suite. « surPhrase(i) » est appelé au moment où la phrase i commence vraiment.
 // Renvoie une promesse résolue à la fin (ou à l'annulation).
@@ -68,118 +73,117 @@ export function speak(texts, { force = false, surPhrase = null } = {}) {
   if (!synth || (!state.voix.active && !force)) return Promise.resolve();
   const parts = (Array.isArray(texts) ? texts : [texts]).filter(Boolean);
   if (!parts.length) return Promise.resolve();
-  reveillerSon();
-  const seule = !enCours.size; // rien avant elle : elle doit s'entendre tout de suite
   return new Promise((resolve) => {
-    let remaining = parts.length;
-    const liste = parts.map((t) => {
-      const moi = { t, debut: 0, fini: false, finir(ok) {
-        if (moi.fini) return;
-        moi.fini = true;
-        enCours.delete(moi);
-        if (ok && moi.debut && !moi.coupe && t.length > 12) {
-          const mesure = (performance.now() - moi.debut) / (brut(t) / moi.u.rate);
-          if (mesure > 0.4 && mesure < 2.5) debit += (mesure - debit) * 0.3;
-        }
-        if (!enCours.size) phrase = null;
-        if (--remaining === 0) { groupes.delete(groupe); resolve(); }
-      } };
-      enCours.add(moi);
-      return moi;
-    });
-    const lancer = (voice) => liste.forEach((moi, i) => {
-      if (moi.fini || enPause) return;
-      const u = new SpeechSynthesisUtterance(moi.t);
-      moi.u = u; // gardée en mémoire : sinon certains navigateurs l'oublient et n'annoncent jamais sa fin
-      u.lang = voice?.lang || "fr-FR";
-      if (voice) u.voice = voice;
-      u.rate = allure();
-      u.pitch = voice && genreVoix(voice) === "homme" ? 0.95 : 1.02;
-      const vrai = (f) => () => { if (!moi.fini && moi.u === u) f(); }; // une tentative abandonnée ne compte plus
-      u.onstart = vrai(() => { debloquee = true; moi.debut = performance.now(); phrase = { texte: moi.t, debut: moi.debut }; surPhrase?.(i); });
-      u.onpause = vrai(() => { moi.coupe = true; });
-      u.onend = vrai(() => moi.finir(true));
-      u.onerror = vrai(() => moi.finir(false));
-      synth.speak(u);
-    });
-    const voix = pickVoice(), groupe = () => lancer(voix);
-    groupes.add(groupe);
-    // Safari (iPhone) avale parfois une phrase donnée juste après une interruption : on lui laisse un instant.
-    // La toute première phrase part sans délai, pendant le toucher : sinon l'iPhone la refuse.
-    if (IOS && debloquee && performance.now() - coupure < 100) setTimeout(() => lancer(voix), 100);
-    else lancer(voix);
-    if (!seule) return;
-    // Toujours muette ? Deuxième essai avec la voix par défaut de l'appareil, puis on prévient.
-    const muette = () => !enPause && liste.every((m) => !m.debut && !m.fini);
-    setTimeout(() => {
-      if (!muette()) return;
-      for (const m of liste) m.u = null;
-      synth.cancel();
-      setTimeout(() => lancer(null), 100);
-      setTimeout(() => {
-        if (!muette()) return;
-        synth.cancel();
-        for (const m of liste) m.finir(false);
-        window.dispatchEvent(new Event("voix-muette"));
-      }, 2800);
-    }, 2500);
+    parts.forEach((t, i) => file.push({ t, essais: 0, debut: 0, surDebut: () => surPhrase?.(i), fin: i === parts.length - 1 ? resolve : null }));
+    if (!courante) suivante();
   });
 }
 
-// --- iPhone et iPad ---
-export const IOS = typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-let debloquee = false, coupure = -1e9, fond = null;
-
-// Le bouton silencieux coupe le son des pages web, sauf celui d'un lecteur audio. On annonce donc une lecture,
-// et un fond inaudible la maintient tant que la voix parle. À appeler pendant un toucher.
-export function reveillerSon() {
-  try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch {}
-  if (!IOS) return;
-  if (!fond) {
-    const n = 8000, o = new Uint8Array(44 + n), v = new DataView(o.buffer); // une seconde de silence (WAV mono, 8 bits)
-    const mot = (p, t) => [...t].forEach((c, i) => (o[p + i] = c.charCodeAt(0)));
-    mot(0, "RIFF"); v.setUint32(4, 36 + n, true); mot(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); mot(36, "data"); v.setUint32(40, n, true);
-    o.fill(128, 44);
-    fond = new Audio(URL.createObjectURL(new Blob([o], { type: "audio/wav" })));
-    fond.loop = true;
-    fond.setAttribute("x-webkit-airplay", "deny"); // pendant la recopie d'écran, il ne doit pas prendre la place de l'image
-    fond.disableRemotePlayback = true;
-  }
-  if (fond.paused) fond.play().catch(() => {});
+function suivante() {
+  if (courante || enPause || !file.length) return;
+  courante = file.shift();
+  dire(courante);
 }
-// Fin de la séance : on rend le son aux autres apps (musique…)
-export function rendreSon() { fond?.pause(); }
+function terminer(p) {
+  clearTimeout(p.garde);
+  p.u = null;
+  if (courante === p) courante = null;
+  p.fin?.();
+}
+
+function dire(p) {
+  const u = new SpeechSynthesisUtterance(p.t), voix = secours ? null : pickVoice();
+  p.u = u; // gardée en mémoire : sinon certains navigateurs l'oublient et n'annoncent jamais sa fin
+  p.debut = 0;
+  u.lang = voix?.lang || "fr-FR";
+  if (voix) u.voice = voix;
+  u.rate = allure();
+  u.pitch = voix && genreVoix(voix) === "homme" ? 0.95 : 1.02;
+  const vrai = (f) => (e) => { if (p.u === u) f(e); }; // une tentative abandonnée ne compte plus
+  const commence = vrai(() => {
+    if (p.debut) return;
+    p.debut = performance.now();
+    debloquee = true;
+    noter(`début « ${p.t.slice(0, 28)} »`);
+    if (!p.annoncee) { p.annoncee = true; p.surDebut(); }
+    garder(p, dureeParole(p.t) * 1.5 + 2500); // au-delà, elle a été coupée sans prévenir
+    let vide = 0;
+    p.ronde = setInterval(() => { // silence alors que la fin n'a pas été annoncée
+      if (p.u !== u) return clearInterval(p.ronde);
+      vide = synth.speaking || synth.pending ? 0 : vide + 1;
+      if (vide >= 3) { clearInterval(p.ronde); noter("tue sans prévenir"); rattraper(p); }
+    }, 300);
+  });
+  u.onstart = u.onboundary = commence;
+  u.onend = vrai(() => {
+    const d = performance.now() - p.debut;
+    noter(`fin ${p.debut ? Math.round(d) : "sans début"}`);
+    if (p.debut && p.t.length > 12) { const mesure = d / (brut(p.t) / u.rate); if (mesure > 0.4 && mesure < 2.5) debit += (mesure - debit) * 0.3; }
+    terminer(p);
+    suivante();
+  });
+  u.onerror = vrai((e) => { noter(`erreur ${e?.error || "?"}`); rattraper(p); });
+  garder(p, 3500);
+  // Safari avale parfois une phrase donnée juste après une interruption : on lui laisse un instant.
+  // La toute première part sans délai, pendant le toucher : sinon l'iPhone la refuse.
+  const partir = vrai(() => synth.speak(u));
+  if (IOS && debloquee && performance.now() - coupure < 150) setTimeout(partir, 150);
+  else partir();
+}
+
+function garder(p, ms) {
+  clearTimeout(p.garde);
+  p.garde = setTimeout(() => { if (courante === p && !enPause) { noter(`bloquée (parle ${+synth.speaking}, attend ${+synth.pending}, pause ${+synth.paused})`); rattraper(p); } }, ms);
+}
+
+// Phrase bloquée ou refusée : on libère la voix et on la redit une fois ; jamais partie, on essaie la voix par défaut de l'appareil
+function rattraper(p) {
+  clearTimeout(p.garde);
+  const entendue = p.debut && performance.now() - p.debut > dureeParole(p.t) * 0.8;
+  if (!p.debut && !debloquee) secours = true;
+  p.u = null;
+  synth.cancel();
+  coupure = performance.now();
+  if (p.essais++ < 1 && !entendue) { setTimeout(() => { if (courante === p && !enPause) dire(p); }, 200); return; }
+  if (!p.annoncee) {
+    secours = false;
+    const reste = [p, ...file.splice(0)];
+    courante = null;
+    reste.forEach((q) => q.fin?.()); // l'appareil ne parle pas : les consignes continuent à l'écran
+    if (!debloquee) window.dispatchEvent(new Event("voix-muette"));
+    return;
+  }
+  terminer(p);
+  setTimeout(suivante, 200);
+}
 
 export function stopSpeaking() {
   if (!synth) return;
-  if (enCours.size || synth.speaking || synth.pending) { synth.cancel(); coupure = performance.now(); }
-  for (const m of [...enCours]) m.finir(false);
+  if (courante || synth.speaking || synth.pending) {
+    const tout = [courante, ...file.splice(0)].filter(Boolean);
+    courante = null;
+    for (const p of tout) { p.u = null; clearTimeout(p.garde); }
+    synth.cancel();
+    coupure = performance.now();
+    for (const p of tout) p.fin?.();
+  }
   enPause = false;
 }
 // La pause du navigateur laisse parfois la voix muette pour de bon (Safari, Chrome) : on arrête la phrase, et on la relit à la reprise
 export function pauseSpeaking() {
   if (!synth || enPause) return;
   enPause = true;
-  for (const m of enCours) { m.coupe = true; m.u = null; }
+  if (courante) { clearTimeout(courante.garde); courante.u = null; }
   synth.cancel();
   coupure = performance.now();
 }
 export function resumeSpeaking() {
   if (!enPause) return;
   enPause = false;
-  phrase = null;
-  for (const g of [...groupes]) g();
+  if (courante) dire(courante); else suivante();
 }
-export function isSpeaking() {
-  if (!enCours.size) return false;
-  // Garde-fou : la voix s'est tue sans le dire (retour d'une autre app, appel…)
-  if (enPause || synth.speaking || synth.pending) silence = 0;
-  else if (!silence) silence = performance.now();
-  else if (performance.now() - silence > 2500) { silence = 0; for (const m of [...enCours]) m.finir(false); }
-  return enCours.size > 0;
-}
+export const isSpeaking = () => !!courante || file.length > 0;
 // Temps de parole restant pour la phrase en cours (ms)
 export function resteParole() {
-  return phrase && isSpeaking() ? Math.max(150, dureeParole(phrase.texte) - (performance.now() - phrase.debut)) : 0;
+  return courante?.debut ? Math.max(150, dureeParole(courante.t) - (performance.now() - courante.debut)) : 0;
 }

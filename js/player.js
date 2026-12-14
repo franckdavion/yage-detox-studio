@@ -1,7 +1,7 @@
 // Lecteur de séance : installation guidée → tenue minutée avec souffle → sortie → posture suivante.
 // Deux modes : « statique » (Yin, minuteur long) et « flux » (styles dynamiques, compteur de respirations).
 import { state, save, matchedAdaptations } from "./store.js";
-import { speak, stopSpeaking, pauseSpeaking, resumeSpeaking, isSpeaking, resteParole, dureeParole, reveillerSon, rendreSon, IOS } from "./tts.js";
+import { speak, stopSpeaking, pauseSpeaking, resumeSpeaking, isSpeaking, resteParole, dureeParole, IOS } from "./tts.js";
 import { Geste, planDe, enMiroir, sansChangement } from "./gestes.js";
 import { esc, fmt, icon, postureFigure, toast } from "./ui.js";
 import { createCharacter } from "./animation.js";
@@ -209,7 +209,6 @@ class Session {
     this.onRetour = () => {
       if (document.hidden) return;
       this.requestWakeLock();
-      if (!this.paused) reveillerSon();
     };
     this.onMuette = () => toast("La voix ne répond pas. Monte le volume, coupe le mode silencieux, puis rouvre l'app.", 7000);
     window.addEventListener("voix-muette", this.onMuette);
@@ -218,7 +217,6 @@ class Session {
       save();
       toast("Pas de son ? Coupe le mode silencieux et monte le volume.", 6000);
     }
-    reveillerSon();
     document.addEventListener("visibilitychange", this.onRetour);
     document.body.style.overflow = "hidden";
     this.requestWakeLock();
@@ -327,7 +325,6 @@ class Session {
     this.camera = null;
     cancelAnimationFrame(this.raf);
     stopSpeaking();
-    rendreSon();
     window.removeEventListener("voix-muette", this.onMuette);
     document.removeEventListener("keydown", this.onKey);
     document.removeEventListener("keydown", this.reveiller);
@@ -733,7 +730,8 @@ class Session {
       speak(a ? ["Expire.", a.texte] : mot + ".");
       return;
     }
-    if (tour > 0 && tour < 4 && !isSpeaking()) speak(i ? "Expire, longuement." : "Inspire.");
+    // Puis deux mots toutes les 30 secondes environ : dans une longue tenue, la voix ne te laisse pas seul·e
+    if (((tour > 0 && tour < 4) || tour % 3 === 0 && tour > 0) && !isSpeaking() && !this.attente) speak(i ? "Expire, longuement." : "Inspire.");
   }
 
   setTimeDisplay(t) { this.refs.time.textContent = t; this.refs.time.classList.add("word"); }
@@ -748,6 +746,7 @@ class Session {
 // Son de cloche doux (Web Audio)
 let actx;
 function chime(freq = 528, len = 1.8) {
+  if (IOS && state.voix.active) return; // sur iPhone, un autre son peut couper la voix : elle passe avant la cloche
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state !== "running") actx.resume?.(); // l'iPhone suspend le son après un appel ou un passage par une autre app

@@ -93,8 +93,9 @@ defineEtirement({
   dont le dessin ne sert plus que de secours. Contrôle : `yeux([["yeux-palming", "tenue", 1000]])` dans `.claude/coach.js`. Il agit en miroir : « à droite » = droite de l'écran.
 - Voix et gestes : la voix mène. `js/gestes.js` (`PLANS`, droite/gauche échangées au deuxième côté), `derouler()` (installation, sortie), `annoncer()` et `allure()` (tenue)
   dans `js/player.js` ; yeux : `guide`, `reperesVoix`, `debutVoix` dans `js/data/yeux.js`. Après tout changement : `voix(null)` dans `.claude/voix.js` (aucun « COUPE » ni « INCOMPLET »).
-- iPhone : ne jamais utiliser `speechSynthesis.pause()` (la voix peut rester muette ensuite) ; première phrase dite pendant le toucher, sans délai ;
-  `reveillerSon()` / `rendreSon()` (`js/tts.js`) pour être entendu malgré le mode silencieux.
+- iPhone : `js/tts.js` confie les phrases une par une, surveille chacune et la relance si elle se bloque. Ne pas utiliser `speechSynthesis.pause()`,
+  ni jouer un autre son pendant la voix (cloche, lecteur audio) : il peut la couper. La première phrase part pendant le toucher, sans délai.
+  Panne sur un appareil : « Copier le journal de la voix » dans Profil.
 - Voix : `js/tts.js` reconnaît le genre des voix par leur prénom (`FEMININES`, `MASCULINES`) ; « Automatique » suit le coach affiché.
 - Outils de contrôle non publiés : `.claude/coach.js` (planches de poses, muscles, test de la caméra) et `.claude/controle.js` (sauts, membres sous le tapis).
 
