@@ -230,7 +230,7 @@ export const POSTURES_ETIREMENTS = [
       ],
     },
     // 4. Personnage semi-3D et minuteur
-    personnage: { depart: "assisJambesTendues", posture: "flexionAvant" },
+    personnage: { depart: "assisJambesTendues", posture: "demiPapillonG" },
     minuteur: { duree: 40, cotes: true },
     adaptations: {"dos":"Assieds-toi sur un coussin pour basculer plus facilement le bassin.", "debutant":"Plie légèrement le genou de la jambe tendue."},
   }),
@@ -428,7 +428,7 @@ export const POSTURES_ETIREMENTS = [
       ],
     },
     // 4. Personnage semi-3D et minuteur
-    personnage: { depart: "assisTailleur", posture: "papillon" },
+    personnage: { depart: "assisTailleur", posture: "papillonDroit" },
     minuteur: { duree: 45, cotes: false },
     adaptations: {"hanches":"Glisse des coussins sous les genoux.", "dos":"Assieds-toi sur un coussin."},
   }),

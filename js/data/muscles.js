@@ -15,18 +15,18 @@ const FLEXION = m("ischios lombaires dos mollets"), PAPILLON = m("adducteurs lom
 
 const PAR_POSTURE = {
   // Yin
-  papillon: PAPILLON, "papillon-allonge": m("adducteurs poitrine"), banane: m("flancs:l dos:l"), escargot: m("dos lombaires nuque ischios"),
+  papillon: PAPILLON, "papillon-allonge": m("adducteurs poitrine"), banane: m("flancs:r dos:r"), escargot: m("dos lombaires nuque ischios"),
   "coeur-fondant": m("dos epaules poitrine"), "jambes-mur": m("ischios mollets"), diamant: m("quadriceps psoas"), sphinx: m("abdos psoas poitrine"),
   "double-pigeon": m("fessiers adducteurs"), grenouille: m("adducteurs psoas"), "bebe-heureux": m("adducteurs fessiers lombaires"),
-  chenille: FLEXION, lezard: m("psoas:l quadriceps:l adducteurs:r fessiers:r"), "cerf-endormi": m("fessiers flancs"), "demi-papillon": m("ischios lombaires adducteurs"),
+  chenille: FLEXION, lezard: m("psoas:l quadriceps:l adducteurs:r fessiers:r"), "cerf-endormi": m("fessiers flancs"), "demi-papillon": m("ischios:l lombaires adducteurs:r"),
   "heros-couche": m("quadriceps psoas abdos"), cygne: m("fessiers:r psoas:l"), lacet: m("fessiers lombaires"), libellule: m("adducteurs ischios lombaires"),
   guirlande: m("adducteurs lombaires mollets fessiers"), enfant: m("lombaires dos fessiers"), cloche: m("ischios mollets lombaires"),
-  "torsion-dos": m("fessiers:l flancs:l lombaires poitrine:l"), "chat-queue": m("quadriceps:l fessiers:l flancs:l"), savasana: m(),
+  "torsion-dos": m("fessiers:l flancs:l lombaires poitrine:l"), "chat-queue": m("quadriceps:r psoas:r fessiers:l flancs:l"), savasana: m(),
   // Étirements
   "etir-chat-vache": m("lombaires dos abdos"), "etir-genoux-poitrine": m("lombaires fessiers"), "etir-torsion-allongee": m("fessiers:l flancs:l lombaires poitrine:l"),
-  "etir-enfant-bras": m("dos lombaires epaules"), "etir-cobra": m("abdos psoas poitrine", "lombaires"), "etir-ischios-assis": FLEXION,
+  "etir-enfant-bras": m("dos lombaires epaules"), "etir-cobra": m("abdos psoas poitrine", "lombaires"), "etir-ischios-assis": m("ischios:r mollets:r lombaires dos"),
   "etir-quadriceps": m("quadriceps:r psoas:r"), "etir-mollets": m("mollets:r ischios:r"), "etir-jambe-ciel": m("ischios:r mollets:r"),
-  "etir-fente-basse": m("psoas:r quadriceps:r"), "etir-figure-quatre": m("fessiers:r"), "etir-papillon": PAPILLON,
+  "etir-fente-basse": m("psoas:l quadriceps:l"), "etir-figure-quatre": m("fessiers:r"), "etir-papillon": PAPILLON,
   "etir-epaule-croisee": m("epaules:r trapezes:r"), "etir-triceps": m("triceps:r flancs:r"), "etir-pectoraux": m("poitrine epaules"), "etir-nuque-laterale": m("nuque:l trapezes:l"),
   // Pilates
   "pil-torsion-colonne": m("dos ischios", "flancs"), "pil-nage-prep": m("", "lombaires fessiers dos epaules"), "pil-cote-rotation": m("", "fessiers:r flancs"),

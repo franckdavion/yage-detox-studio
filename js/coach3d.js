@@ -22,6 +22,7 @@ async function preparer() {
     const [three, { GLTFLoader }] = await Promise.all([import("./vendor/three.module.min.js"), import("./vendor/GLTFLoader.js")]);
     T = three;
     moteur = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+    moteur.localClippingEnabled = true; // coussin coupé au ras du tapis
     moteur.setClearColor(0, 0);
     moteur.shadowMap.enabled = true;
     moteur.shadowMap.type = T.PCFSoftShadowMap;
@@ -127,7 +128,10 @@ class Coach {
     this.sangle = new T.Group();
     const tissu = new T.MeshStandardMaterial({ color: "#b06a48", roughness: 0.8 });
     for (let i = 0; i < 2; i++) { const m = new T.Mesh(new T.CylinderGeometry(0.009, 0.009, 1, 8), tissu); m.castShadow = true; this.sangle.add(m); }
-    s.add(this.chaise, this.mur, this.sangle);
+    // Coussin de yin (bolster), glissé sous le dos
+    this.coussin = new T.Mesh(new T.CapsuleGeometry(0.1, 0.5, 10, 28), new T.MeshStandardMaterial({ color: "#8d86ad", roughness: 0.95, clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), -0.004)] }));
+    this.coussin.castShadow = this.coussin.receiveShadow = true;
+    s.add(this.chaise, this.mur, this.sangle, this.coussin);
     this.camera = new T.PerspectiveCamera(22, 1, 0.1, 30);
   }
 
@@ -207,31 +211,56 @@ class Coach {
     const lat = new T.Vector3().crossVectors(u, ft).normalize();
     const ff = new T.Vector3().crossVectors(lat, hd).normalize();
     const cou = hd.clone().lerp(u, 0.35).normalize();
-    this.orienter("neck_01", Y, Z, cou, ff);
+    const tourne = ((j.tete?.[0] || 0) * Math.PI) / 180; // tête tournée vers la gauche (positif) ou la droite
+    this.orienter("neck_01", Y, Z, cou, pencher(ff, hd, tourne * 0.45));
+    ff.copy(pencher(ff, hd, tourne));
     this.orienter("head", Y, Z, hd, ff);
 
     // Mains jointes devant le cœur : paume contre paume, doigts vers le haut
     const ecartMains = Math.hypot(...j.W1.map((v, i) => v - j.W2[i]));
     const priere = j.W1[1] > 25 ? Math.max(0, Math.min(1, (12 - ecartMains) / 6)) * (Math.abs(j.W1[0] - j.W2[0]) < 2 ? 1 : 0) : 0;
-    for (const n of [1, 2]) this.jambe(n, V(j["K" + n]), V(j["F" + n]), fb, pointe, u, j.allonge?.[0] ? 1 : 0);
+    for (const n of [1, 2]) this.jambe(n, V(j["K" + n]), V(j["F" + n]), fb, pointe, u, j.allonge?.[0] || 0, j.ouvert?.[0] || 0);
+    this.prises = {};
     for (const n of [1, 2]) {
-      const prise = j.tient?.[n - 1] && this.prise(n, j.tient[n - 1], hd, ff);
-      this.bras(n, V(j["E" + n]), prise ? prise.poignet : V(j["W" + n]), u, ft, priere, souffle, prise);
+      const prise = j.tient?.[n - 1] && this.prise(n, j.tient[n - 1], hd, ff, u, ft);
+      if (prise) this.prises[OS.c[n]] = prise.os;
+      this.bras(n, V(j["E" + n]), prise ? prise.poignet : V(j["W" + n]), u, ft, priere, souffle, prise, j.paumes?.[0] || 0);
     }
   }
 
   // Main qui tient une partie du corps : « nuque » (doigts croisés derrière la tête), « tempe » (tête posée dans la main),
-  // ou [jambe, hauteur, « devant » | « cote »] : sur le tibia, ou sur le côté du mollet
-  prise(n, quoi, hd, ff) {
+  // « crane » (main passée par-dessus la tête), « dos » (mains qui soutiennent le bas du dos),
+  // ou [jambe, hauteur de 0 à 1, où] : « devant » ou « cote » du tibia, « dessus » (tibia, vu du ciel), « cuisse » (posée dessus),
+  // « derriere » (arrière de la cuisse), « pied » (bord du pied ou cheville), « orteils » (posée sur le pied)
+  prise(n, quoi, hd, ff, u, ft) {
     const cote = n === 1 ? 1 : -1, pt = (o) => new T.Vector3(...o);
     if (typeof quoi === "string") {
       const tete = this.ou("head"), dehors = new T.Vector3().crossVectors(ff, hd).normalize().multiplyScalar(cote);
       const en = (a, b, c) => pt([0, 0, 0]).addScaledVector(hd, a).addScaledVector(ff, b).addScaledVector(dehors, c);
+      if (quoi === "crane") return { os: "head", poignet: tete.add(en(0.185, 0.0, 0.02)), doigts: en(-0.75, 0, -1).normalize(), paume: en(-1, 0, 0.75).normalize(), souple: 0.2 };
+      if (quoi === "dos") {
+        const cotes = new T.Vector3().crossVectors(ft, u).normalize().multiplyScalar(cote);
+        return { os: "spine_02", poignet: this.ou("spine_02").addScaledVector(ft, -0.105).addScaledVector(cotes, 0.085).addScaledVector(u, 0.03), doigts: u.clone().negate().addScaledVector(cotes, -0.45).addScaledVector(ft, 0.4).normalize(), paume: ft.clone(), souple: 0.12 };
+      }
       return quoi === "nuque"
         ? { os: "head", poignet: tete.add(en(n === 1 ? 0.035 : 0.055, -0.085, 0.085)), doigts: en(0.25, -0.12, -1).normalize(), paume: en(0, 1, -0.35).normalize(), souple: 0.12 }
         : { os: "head", poignet: tete.add(en(-0.01, -0.02, 0.1)), doigts: en(0.9, -0.9, 0.05).normalize(), paume: en(0, 0.1, -1).normalize(), souple: 0.15 };
     }
-    const [jambe, h, ou] = quoi, c = OS.c[jambe], os = "calf_" + c, genou = this.ou(os), axe = this.ou("foot_" + c).sub(genou);
+    const [jambe, h, ou] = quoi, c = OS.c[jambe];
+    const surCuisse = ou === "cuisse" || ou === "derriere", surPied = ou === "pied" || ou === "orteils";
+    if (surCuisse || surPied || ou === "dessus") {
+      const [os, bout, rayon] = surCuisse ? ["thigh_" + c, "calf_" + c, 0.098 - 0.02 * h] : surPied ? ["foot_" + c, "ball_" + c, 0.05] : ["calf_" + c, "foot_" + c, 0.072];
+      const a = this.ou(os), axe = this.ou(bout).sub(a), d = axe.clone().normalize(), p = a.addScaledVector(axe, h);
+      const bras = p.clone().sub(this.ou("upperarm_" + OS.c[n])).normalize(), dehors = new T.Vector3().crossVectors(ft, u).normalize().multiplyScalar(cote);
+      let normale = new T.Vector3(0, 1, 0);
+      if (ou === "pied") normale = dehors.clone();
+      if (ou === "derriere") normale = new T.Vector3(0, 0, -1).applyQuaternion(this.os[os].getWorldQuaternion(new T.Quaternion()).multiply(this.repos[os].q.clone().invert()));
+      normale.addScaledVector(d, ou === "pied" ? 0 : -normale.dot(d)).normalize();
+      const doigts = ou === "derriere" ? dehors.clone().negate().addScaledVector(d, -0.25) : bras.clone();
+      doigts.addScaledVector(normale, -doigts.dot(normale)).normalize();
+      return { os, poignet: p.addScaledVector(normale, rayon).addScaledVector(doigts, -0.07), doigts: doigts.addScaledVector(normale, ou === "cuisse" ? -0.12 : -0.3).normalize(), paume: normale.clone().negate(), souple: ou === "cuisse" ? 0.18 : 0.45 };
+    }
+    const os = "calf_" + c, genou = this.ou(os), axe = this.ou("foot_" + c).sub(genou);
     const q = this.os[os].getWorldQuaternion(new T.Quaternion()).multiply(this.repos[os].q.clone().invert());
     const devant = new T.Vector3(0, 0, 1).applyQuaternion(q), d = axe.clone().normalize();
     devant.addScaledVector(d, -devant.dot(d)).normalize();
@@ -263,7 +292,7 @@ class Coach {
       k = { q: Object.fromEntries(Object.entries(this.os).map(([n, o]) => [n, o.quaternion.clone()])), p: this.ou("pelvis"), bout: {}, sens: {}, tenu: {} };
       for (const n of BOUTS) { k.bout[n] = this.ou(n); k.sens[n] = this.os[n].getWorldQuaternion(new T.Quaternion()); }
       ["r", "l"].forEach((c, i) => { // main qui tient : sa place par rapport à la jambe ou à la tête
-        const quoi = pose.tient?.[i], os = quoi && (typeof quoi === "string" ? "head" : "calf_" + OS.c[quoi[0]]);
+        const os = pose.tient?.[i] && this.prises[c];
         if (os) k.tenu[c] = { os, p: this.os[os].worldToLocal(this.ou("hand_" + c)), q: this.os[os].getWorldQuaternion(new T.Quaternion()).invert().multiply(k.sens["hand_" + c]) };
       });
       this.cles.set(pose, k);
@@ -400,7 +429,7 @@ class Coach {
 
   ou(nom) { return this.os[nom].getWorldPosition(new T.Vector3()); }
 
-  jambe(n, K, F, f0, pointe = 0, u = null, allonge = 0) {
+  jambe(n, K, F, f0, pointe = 0, u = null, allonge = 0, ouvert = 0) {
     const c = OS.c[n], { cuisse, tibia } = this.long, r = (x) => this.repos[x + "_" + c].p;
     const Z = new T.Vector3(0, 0, 1), Y = new T.Vector3(0, 1, 0);
     const A = this.ou("thigh_" + c);
@@ -428,6 +457,7 @@ class Coach {
     const avant = g.n.clone().multiplyScalar(0.25);
     const plie = 1 - dc.dot(dt); // 0 = jambe tendue
     avant.addScaledVector(f, Math.max(0, 0.25 - plie)).normalize();
+    if (ouvert) avant.applyAxisAngle(dc, (ouvert * Math.PI / 180) * (n === 1 ? 1 : -1) * Math.sign(dc.x || 1)); // jambes relâchées : les pieds tombent vers l'extérieur
     this.orienter("thigh_" + c, r("calf").clone().sub(r("thigh")), Z, dc, avant);
     this.orienter("calf_" + c, r("foot").clone().sub(r("calf")), Z, dt, avant);
 
@@ -452,7 +482,7 @@ class Coach {
     this.orienter("foot_" + c, Z, Y, orteils, dessus);
   }
 
-  bras(n, E, W, u, f, priere = 0, souffle = 0.5, prise = null) {
+  bras(n, E, W, u, f, priere = 0, souffle = 0.5, prise = null, ciel = 0) {
     const c = OS.c[n], r = (x) => this.repos[x + "_" + c].p, cote = n === 1 ? 1 : -1;
     const droite = new T.Vector3().crossVectors(f, u).normalize();
     const dehors = droite.clone().multiplyScalar(cote);
@@ -484,7 +514,7 @@ class Coach {
     const pose = prise ? 0 : 1 - lisse(0.05, 0.11, poignet.y);
     const plat = da.clone().multiplyScalar(1.5 - porte).addScaledVector(u, 0.7 + porte).setY(0).normalize(); // doigts vers l'avant
     const doigts = da.clone().lerp(plat, pose).normalize();
-    const paume = dehors.clone().negate().addScaledVector(f, -0.15).lerp(Y.clone().negate(), pose);
+    const paume = dehors.clone().negate().addScaledVector(f, -0.15).lerp(Y.clone().multiplyScalar(ciel ? 1 : -1), pose); // ciel : paumes vers le haut
     if (prise) { doigts.copy(prise.doigts); paume.copy(prise.paume); }
     if (priere) doigts.lerp(u.clone().multiplyScalar(0.85).addScaledVector(f, 0.45), priere).normalize();
     const h0 = r("middle_01").clone().sub(r("hand"));
@@ -499,7 +529,7 @@ class Coach {
     this.os["lowerarm_" + c].updateMatrixWorld(true);
     this.orienter("hand_" + c, h0, p0, doigts, paume);
     // Doigts souples en l'air, à plat au sol ou en prière
-    const axe = new T.Vector3().crossVectors(h0, p0).normalize(), souple = (prise ? prise.souple : 0.3) * (1 - pose) * (1 - priere);
+    const axe = new T.Vector3().crossVectors(h0, p0).normalize(), souple = (prise ? prise.souple : 0.3) * (1 - pose * (ciel ? 0.2 : 1)) * (1 - priere);
     ["index", "middle", "ring", "pinky"].forEach((d, i) => [1, 2, 3].forEach((k) => {
       const o = this.os[`${d}_0${k}_${c}`];
       if (!o) return;
@@ -588,6 +618,15 @@ export function creerVue(canvas, { cadre, chaise = false, mur = 0, sangle = fals
     coach.visage(options.visage || {});
     coach.montrerMuscles(options.muscles, options.force ?? 0);
     coach.sangle.visible = sangle;
+    const bolster = cadre.find((p) => p.coussin)?.coussin; // dessus du coussin : [x, hauteur] du sacrum à la tête
+    coach.coussin.visible = !!bolster;
+    if (bolster) {
+      const [xa, ha, xb, hb] = bolster, A = new T.Vector3((xa - CENTRE) * CM, ha * CM, 0), B = new T.Vector3((xb - CENTRE) * CM, hb * CM, 0), d = B.clone().sub(A), l = d.length();
+      d.normalize();
+      coach.coussin.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d);
+      coach.coussin.scale.set(1.15, l / 0.7, 1.4);
+      coach.coussin.position.copy(A).add(B).multiplyScalar(0.5).add(new T.Vector3(d.y, -d.x, 0).multiplyScalar(d.x < 0 ? -0.115 : 0.115));
+    }
     if (sangle) {
       const pied = coach.ou("ball_r");
       ["middle_01_r", "middle_01_l"].forEach((m, i) => {

@@ -59,7 +59,7 @@ const P = {
   genouxPoitrine: { H: [78, 150], N: [96, 152], P: [162, 152], K1: [150, 118], F1: [176, 128], K2: [154, 120], F2: [180, 130], E1: [124, 134], W1: [150, 116], E2: [126, 136], W2: [154, 118] },
   jambeCiel: { H: [78, 150], N: [96, 152], P: [162, 152], K1: [166, 110], F1: [170, 66], K2: [202, 154], F2: [242, 154], E1: [120, 130], W1: [140, 112], E2: [122, 132], W2: [142, 114] },
   figure4: { H: [78, 150], N: [96, 152], P: [162, 152], K1: [176, 106], F1: [160, 120], K2: [160, 116], F2: [186, 124], E1: [128, 128], W1: [158, 118], E2: [130, 130], W2: [160, 120] },
-  fenteBasse: { H: [170, 52], N: [166, 70], P: [154, 128], K1: [118, 156], F1: [80, 157], K2: [196, 122], F2: [198, 157], E1: [180, 100], W1: [194, 118], E2: [182, 102], W2: [196, 120] },
+  fenteBasse: { H: [170, 52], N: [166, 70], P: [154, 128], K1: [196, 122], F1: [198, 157], K2: [118, 156], F2: [80, 157], E1: [180, 100], W1: [194, 118], E2: [182, 102], W2: [196, 120] },
   enfantBras: { H: [198, 150], N: [178, 146], P: [112, 138], K1: [150, 156], F1: [96, 157], K2: [154, 156], F2: [100, 157], E1: [214, 152], W1: [240, 155], E2: [216, 153], W2: [242, 156] },
   dosCreux: { H: [216, 94], N: [196, 112], P: [122, 110], K1: [122, 156], F1: [84, 157], K2: [126, 156], F2: [88, 157], E1: [196, 134], W1: [196, 156], E2: [200, 134], W2: [200, 156] },
   dosRond: { H: [204, 126], N: [194, 104], P: [124, 108], K1: [122, 156], F1: [84, 157], K2: [126, 156], F2: [88, 157], E1: [196, 132], W1: [196, 156], E2: [200, 132], W2: [200, 156] },
@@ -119,6 +119,9 @@ for (const n of ["pilJambeIsolee", "pilCiseaux"]) {
   P[n + "G"] = { ...p, K1: p.K2, F1: p.F2, K2: p.K1, F2: p.F1 };
   COURBE[n + "G"] = COURBE[n];
 }
+// Postures de yin et d'étirement détaillées en trois dimensions (js/poses3d.js) ; le profil sert de repère et de secours
+for (const [n, base] of Object.entries({ papillonDroit: "papillon", torsionMain: "torsion", chatQueue: "torsion", demiPapillon: "flexionAvant", demiPapillonG: "flexionAvant",
+  libellule: "flexionAvant", lacet: "assisTailleur", doublePigeon: "assisTailleur", cerf: "assisTailleur", savasana: "dosAllonge", dosContreMur: "dosGenouxPlies" })) P[n] = { ...P[base] };
 for (const n in P) Object.defineProperties(P[n], { a: { value: [TOUR[n] || 0, COURBE[n] || 0] }, nom: { value: n } });
 export const POSES_PROFIL = P;
 
@@ -129,38 +132,38 @@ const PAR_POSTURE = {
   banane: ["dosAllonge", "banane"],
   escargot: ["dosGenouxPlies", "escargot"],
   "coeur-fondant": ["quatrePattes", "coeurFondant"],
-  "jambes-mur": ["dosGenouxPlies", "jambesMur"],
+  "jambes-mur": ["dosContreMur", "jambesMur"],
   diamant: ["quatrePattes", "diamant"],
   sphinx: ["ventre", "sphinx"],
-  "double-pigeon": ["assisJambesTendues", "assisTailleur"],
+  "double-pigeon": ["assisTailleur", "doublePigeon"],
   grenouille: ["quatrePattes", "grenouille"],
   "bebe-heureux": ["dosAllonge", "bebeHeureux"],
   chenille: ["assisJambesTendues", "flexionAvant"],
   lezard: ["quatrePattes", "lezard"],
-  "cerf-endormi": ["assisTailleur", "papillon"],
-  "demi-papillon": ["assisJambesTendues", "flexionAvant"],
+  "cerf-endormi": ["assisTailleur", "cerf"],
+  "demi-papillon": ["assisJambesTendues", "demiPapillon"],
   "heros-couche": ["diamant", "heros"],
   cygne: ["quatrePattes", "pigeon"],
-  savasana: ["dosGenouxPlies", "dosAllonge"],
-  lacet: ["assisTailleur", "papillon"],
-  libellule: ["assisJambesTendues", "flexionAvant"],
+  savasana: ["dosGenouxPlies", "savasana"],
+  lacet: ["assisTailleur", "lacet"],
+  libellule: ["assisJambesTendues", "libellule"],
   guirlande: ["debout", "squat"],
   enfant: ["quatrePattes", "enfant"],
   cloche: ["debout", "cloche"],
-  "torsion-dos": ["dosGenouxPlies", "torsion"],
-  "chat-queue": ["dosGenouxPlies", "torsion"],
+  "torsion-dos": ["dosGenouxPlies", "torsionMain"],
+  "chat-queue": ["dosGenouxPlies", "chatQueue"],
   // Étirements
   "etir-chat-vache": ["quatrePattes", "dosCreux", "dosRond"],
   "etir-genoux-poitrine": ["dosGenouxPlies", "genouxPoitrine"],
   "etir-torsion-allongee": ["dosGenouxPlies", "torsion"],
   "etir-enfant-bras": ["quatrePattes", "enfantBras"],
-  "etir-ischios-assis": ["assisJambesTendues", "flexionAvant"],
+  "etir-ischios-assis": ["assisJambesTendues", "demiPapillonG"],
   "etir-quadriceps": ["debout", "quadriceps"],
   "etir-mollets": ["debout", "mollet"],
   "etir-jambe-ciel": ["dosAllonge", "jambeCiel"],
   "etir-fente-basse": ["quatrePattes", "fenteBasse"],
   "etir-figure-quatre": ["dosGenouxPlies", "figure4"],
-  "etir-papillon": ["assisTailleur", "papillon"],
+  "etir-papillon": ["assisTailleur", "papillonDroit"],
   "etir-epaule-croisee": ["debout", "brasCroise"],
   "etir-triceps": ["debout", "triceps"],
   "etir-pectoraux": ["debout", "pectoraux"],
@@ -178,7 +181,7 @@ const PAR_POSTURE = {
   "chaise-relaxation": ["chaiseAssis", "chaiseRelax"],
 };
 const PAR_FAMILLE = [
-  [/inversion|mur/, ["dosGenouxPlies", "jambesMur"]],
+  [/inversion|mur/, ["dosContreMur", "jambesMur"]],
   [/torsion/, ["dosGenouxPlies", "torsion"]],
   [/debout/, ["debout", "cloche"]],
   [/relaxation|allong/, ["dosGenouxPlies", "dosAllonge"]],

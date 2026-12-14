@@ -18,48 +18,63 @@ const BUSTE = 52; // du bassin à la base du cou
 //   leve : remonte le haut du corps (jambes bien tendues)
 //   pointe : orteils retournés (planche)   mur : position d'un mur
 //   tient : ce que tient chaque main [droite, gauche] : "nuque", "tempe" ou [jambe, hauteur sur le tibia, "devant" | "cote"]
+//   tete : tête tournée, en degrés (positif : vers la gauche)   paumes : 1 = paumes vers le ciel   ouvert : pieds qui tombent vers l'extérieur
+//   flex : pieds fléchis, orteils vers soi (0 à 1)
+//   coussin : bolster sous le dos, [x, hauteur, x, hauteur] de son dessus
 //   miroir : même pose, côtés échangés
 //   vue : angle de caméra (0 de profil, 90 de face)   inverse : le membre 1 est à gauche
 const JAMBES_TAILLEUR = { K1: [171, 13, 34], F1: [176, 6, -9], K2: [171, 13, -34], F2: [183, 6, 8] };
 const ASSIS_CHAISE = { K: [165, 50, 10], F: [167, 8, 10], P: [126, 53, 0] };
 const D3 = {
   debout: { leve: 4.5, vue: 34 },
-  assisTailleur: { ...JAMBES_TAILLEUR, P: [148, 11, 0], N: [149, 62, 0], H: [150, 82, 0], E: [154, 37, 25], W: [169, 23, 30], vue: 48 },
+  assisTailleur: { ...JAMBES_TAILLEUR, P: [148, 11, 0], N: [149, 62, 0], H: [150, 82, 0], E: [154, 37, 25], W: [165, 24, 28], tient: [[1, 0.8, "cuisse"], [2, 0.8, "cuisse"]], vue: 48 },
+  assisJambesTendues: { W: [150, 22, 12], E: [134, 40, 24], tient: [[1, 0.42, "cuisse"], [2, 0.42, "cuisse"]] },
   namaste: { ...JAMBES_TAILLEUR, P: [148, 11, 0], N: [150, 62, 0], H: [153, 81, 0], E: [156, 41, 21], W: [170, 52, 2.2], vue: 48 },
-  nuqueLaterale: { ...JAMBES_TAILLEUR, P: [148, 11, 0], N: [149, 62, 0], H: [151, 80, 10], E1: [152, 91, 31], W1: [154, 99, 9], E2: [149, 34, -29], W2: [150, 6, -40], vue: 62 },
-  papillon: { P: [142, 11, 0], N: [180, 42, 0], H: [196, 31, 0], K: [158, 13, 37], F: [172, 6, 3.5], E: [180, 18, 19], W: [174, 9, 8], vue: 40 },
-  dosPapillon: { N: [110, 10.5, 0], H: [91, 11, 0], K: [178, 16, 36], F: [190, 6, 3.5], E: [122, 6, 30], W: [146, 5, 34], vue: 28 },
-  bebeHeureux: { P: [168, 12, 0], N: [116, 11, 0], H: [97, 11, 0], K: [137, 31, 25], F: [143, 71, 23], E: [122, 33, 33], W: [139, 52, 29], vue: 32 },
+  nuqueLaterale: { ...JAMBES_TAILLEUR, P: [148, 11, 0], N: [149, 62, 0], H: [151, 80, 10], E1: [152, 91, 34], W1: [152, 100, 12], tient: ["crane", null], E2: [149, 34, -29], W2: [150, 6, -40], vue: 62 },
+  papillon: { P: [142, 11, 0], N: [180, 42, 0], H: [196, 31, 0], K: [158, 13, 37], F: [172, 6, 3.5], E: [180, 18, 24], W: [174, 12, 8], tient: [[1, 0.75, "orteils"], [2, 0.75, "orteils"]], vue: 40 },
+  papillonDroit: { P: [142, 11, 0], N: [162, 58, 0], H: [172, 75, 0], K: [158, 13, 37], F: [172, 6, 3.5], E: [164, 30, 26], W: [172, 13, 9], tient: [[1, 0.6, "orteils"], [2, 0.6, "orteils"]], vue: 44 },
+  dosPapillon: { P: [150, 12, 0], N: [102, 29, 0], H: [84, 32, 0], K: [172, 16, 41], F: [184, 6, 3.5], E: [116, 9, 37], W: [138, 4.5, 41], paumes: 1, coussin: [138, 4, 66, 28], vue: 30 },
+  bebeHeureux: { P: [168, 12, 0], N: [116, 11, 0], H: [97, 11, 0], K: [134, 33, 27], F: [139, 72, 22], E: [122, 33, 36], W: [137, 60, 27], flex: 1, tient: [[1, 0.45, "pied"], [2, 0.45, "pied"]], vue: 32 },
   grenouille: { P: [128, 27, 0], K: [124, 6, 41], F: [88, 5.5, 40], E: [198, 5, 22], W: [222, 4, 14], vue: 32 },
   pigeon: { P: [148, 14, 0], N: [196, 16, 0], H: [214, 13, 0], K1: [184, 6, 22], F1: [176, 5.5, -15], K2: [110, 6, -9], F2: [68, 5.5, -9], vue: 26 },
-  figure4: { K2: [170, 51, -10], F2: [206, 38, -10], K1: [172, 44, 36], F1: [172, 55, -5], E: [126, 28, 20], W: [158, 42, 9], vue: 34 },
-  squat: { P: [148, 22, 0], N: [162, 68, 0], H: [168, 86, 0], K: [178, 45, 27], F: [166, 8, 17], E: [178, 41, 19], W: [185, 57, 2.4], vue: 42 },
+  figure4: { K2: [170, 51, -10], F2: [206, 38, -10], K1: [172, 44, 36], F1: [172, 55, -5], E: [126, 28, 26], W: [156, 38, -8], tient: [[2, 0.6, "derriere"], [2, 0.6, "derriere"]], vue: 34 },
+  squat: { P: [148, 22, 0], N: [162, 68, 0], H: [168, 86, 0], K: [178, 45, 27], F: [166, 8, 17], E: [176, 38, 19], W: [181, 49, 2.4], vue: 42 },
   lezard: { P: [150, 24, 0], N: [196, 42, 0], H: [213, 50, 0], K1: [192, 46, 21], F1: [198, 8, 21], K2: [112, 6, -10], F2: [70, 5.5, -10], E: [207, 22, 13], W: [208, 4, 9], vue: 24 },
-  torsion: { P: [160, 13, 0], K1: [176, 20, 36], F1: [213, 14, 44], K2: [182, 9, 34], F2: [219, 6, 45], E1: [98, 6, 43], W1: [99, 5, 69], E2: [98, 6, -43], W2: [99, 5, -69], bassin: [0, 0.35, 1], vue: 38 },
-  banane: { N: [112, 10.5, 5], H: [94, 11, 13], E1: [84, 9, 34], W1: [66, 7, 24], E2: [88, 9, -8], W2: [66, 7, 12], K1: [201, 7, 20], F1: [239, 6, 34], K2: [202, 7, 7], F2: [240, 6, 25], vue: 58 },
-  heros: { F: [150, 5.5, 19], K: [194, 8, 11], E: [124, 6, 30], W: [148, 5, 33] },
-  diamant: { P: [158, 22, 0], K: [196, 6, 11], F: [153, 5.5, 10], N: [159, 73, 0], H: [161, 92, 0], E: [166, 47, 23], W: [185, 32, 13], vue: 32 },
-  enfant: { P: [112, 23, 0], N: [163, 14, 0], H: [183, 10.5, 0], K: [145, 6, 18], F: [105.5, 5.5, 8], E: [143, 6, 27], W: [119, 4, 25] },
+  torsion: { P: [160, 13, 0], K1: [176, 9, 34], F1: [213, 6, 44], K2: [176, 21, 35], F2: [213, 14, 44], E1: [98, 6, 43], W1: [99, 5, 69], E2: [98, 6, -43], W2: [99, 5, -69], bassin: [0, 0.35, 1], tete: 55, vue: 38 },
+  torsionMain: { P: [160, 13, 0], K1: [158, 9, 40], F1: [194, 6, 52], K2: [156, 21, 38], F2: [193, 14, 49], E1: [126, 14, 34], W1: [148, 27, 34], E2: [98, 6, -43], W2: [99, 5, -69], tient: [[2, 0.85, "cuisse"], null], bassin: [0, 0.35, 1], tete: 55, vue: 38 },
+  chatQueue: { P: [160, 14, 0], K1: [200, 7, -3], F1: [165, 8, -22], K2: [150, 16, 37], F2: [188, 8, 44], E1: [122, 14, 34], W1: [144, 25, 34], E2: [130, 8, -33], W2: [152, 9, -27], tient: [[2, 0.85, "cuisse"], [1, 0.2, "pied"]], bassin: [0, 0.1, 1], tete: 30, vue: 24 },
+  banane: { N: [112, 10.5, -5], H: [94, 11, -13], E1: [88, 9, 8], W1: [67, 7, -12], E2: [84, 9, -34], W2: [64, 7, -20], K1: [201, 8, -6], F1: [238, 12, -27], K2: [201, 7, -18], F2: [238, 6, -32], vue: 48 },
+  heros: { P: [158, 12, 0], N: [110, 29, 0], H: [92, 32, 0], F: [158, 5.5, 20], K: [198, 8, 11], E: [124, 9, 37], W: [146, 4.5, 41], paumes: 1, coussin: [146, 4, 74, 28] },
+  diamant: { P: [159, 28, 0], K: [196, 6, 11], F: [153, 11, 10], pointe: 1, N: [160, 80, 0], H: [162, 99, 0], E: [164, 52, 25], W: [180, 30, 13], tient: [[1, 0.55, "cuisse"], [2, 0.55, "cuisse"]], vue: 32 },
+  enfant: { P: [112, 23, 0], N: [163, 14, 0], H: [183, 10.5, 0], K: [145, 6, 18], F: [105.5, 5.5, 8], E: [143, 6, 27], W: [119, 4, 25], paumes: 1 },
   enfantBras: { P: [112, 23, 0], N: [163, 21, 0], H: [182, 13, 0], K: [145, 6, 19], F: [105.5, 5.5, 8], E: [190, 8, 20], W: [213, 4, 17] },
   coeurFondant: { courbe: 6, N: [172, 10, 0], H: [191, 10.5, 0], E: [222, 6, 19], W: [248, 4, 17] },
-  escargot: { courbe: -6, epaules: -5, P: [103, 47, 0], N: [134, -4, 0], H: [117, 3, 0], K: [66, 25, 9], F: [31, 17, 9], E: [154, 8, 24], W: [175, 4, 17], pointe: 1, vue: 24 },
+  escargot: { courbe: -6, epaules: -5, P: [106, 47, 0], N: [114, -4, 0], H: [97, 3, 0], K: [77, 19, 12], F: [61, 57, 9], E: [142, 4, 20], W: [125, 26, 11], tient: ["dos", "dos"], vue: 24 },
   flexionAvant: { N: [164, 38, 0], H: [182, 31, 0] },
   quatrePattes: { N: [174, 53, 0], H: [192, 58, 0], E: [172, 28, 20], W: [174, 4, 18] },
   dosCreux: { N: [174, 53, 0], H: [190, 66, 0], E: [172, 28, 20], W: [174, 4, 18] },
   dosRond: { N: [176, 46, 0], H: [185, 27, 0], E: [175, 25, 19], W: [174, 4, 18] },
+  demiPapillon: { P: [130, 11, 0], N: [163, 38, -5], H: [181, 31, -8], K1: [152, 8, 44], F1: [149, 6, 3], K2: [176, 9, -10], F2: [216, 6, -11], E1: [180, 14, 20], W1: [192, 4, 12], E2: [180, 14, -34], W2: [192, 4, -30], courbe: -4, vue: 40 },
+  demiPapillonG: { P: [130, 11, 0], N: [160, 45, 5], H: [178, 46, 8], K2: [152, 8, -44], F2: [149, 6, -3], K1: [176, 9, 10], F1: [216, 6, 11], E1: [176, 34, 24], W1: [196, 18, 11], E2: [176, 34, -14], W2: [194, 18, 9], courbe: -2, tient: [[1, 0.62, "dessus"], [1, 0.45, "dessus"]], vue: 34 },
+  libellule: { flex: 0.6, P: [130, 11, 0], N: [168, 35, 0], H: [186, 29, 0], K: [156, 9, 41], F: [182, 6, 72], E: [184, 14, 22], W: [198, 4, 15], courbe: -2, vue: 52 },
+  lacet: { P: [148, 12, 0], N: [167, 59, 0], H: [177, 75, 0], K1: [187, 21, -2], F1: [161, 7, -33], K2: [187, 8, 2], F2: [161, 7, 33], E: [164, 33, 34], W: [166, 11, 33], courbe: -2, tient: [[2, 0.5, "orteils"], [1, 0.5, "orteils"]], vue: 56 },
+  doublePigeon: { P: [148, 12, 0], N: [153, 63, 0], H: [157, 83, 0], K1: [181, 18, 31], F1: [181, 18, -11], K2: [179, 7, -32], F2: [179, 6, 9], E: [158, 38, 28], W: [172, 25, 18], tient: [[1, 0.12, "dessus"], [1, 0.75, "dessus"]], vue: 56 },
+  cerf: { P: [148, 12, 0], N: [152, 63, 2], H: [155, 82, 3], K1: [177, 8, 38], F1: [138, 6, 51], K2: [180, 8, -34], F2: [182, 6, 6], E1: [130, 32, 30], W1: [120, 4, 22], E2: [168, 38, 2], W2: [172, 20, 24], tient: [null, [1, 0.6, "cuisse"]], vrille: 32, tete: -25, vue: 50 },
   sphinx: { E: [196, 6, 22], W: [219, 4, 15] },
-  cobra: { W: [204, 4, 19], E: [190, 27, 23] },
-  jambesMur: { mur: 184, E: [106, 7, 34], W: [126, 5, 47] },
-  dosAllonge: { E: [118, 6, 27], W: [142, 5, 32], z: { F: 12 } },
+  cobra: { H: [208, 93, 0], W: [204, 4, 19], E: [190, 27, 23] },
+  dosContreMur: { mur: 184, P: [166, 10.5, 0], N: [114, 10.5, 0], H: [95, 11, 0], K: [135, 38, 10], F: [165, 65, 9], E: [118, 6, 30], W: [141, 4.5, 34], flex: 0.6, paumes: 1 },
+  jambesMur: { mur: 184, E: [106, 7, 34], W: [126, 4.5, 47], paumes: 1 },
+  dosAllonge: { E: [118, 6, 27], W: [142, 4.5, 32], z: { F: 14 } },
+  savasana: { E: [117, 6, 31], W: [139, 4.5, 41], z: { K: 13, F: 19 }, paumes: 1, ouvert: 38 },
   ventre: { E: [222, 5, 29], W: [232, 4, 8], H: [224, 14, 0] }, pilVentreMains: { H: [226, 13, 0] }, pilVentreBrasCorps: { H: [226, 13, 0], z: { E: 24, W: 19 } },
-  jambeCiel: { E: [124, 27, 19], W: [146, 44, 9] }, genouxPoitrine: { K: [140, 41, 9], F: [177, 28, 9], E: [124, 35, 27], W: [149, 41, 7] },
-  quadriceps: { leve: 4.5, W1: [141, 78, 11], E1: [143, 106, 20], vue: 24 },
-  brasCroise: { leve: 4.5, E1: [185, 129, 9], W1: [186, 128, -17], E2: [180, 112, -24], W2: [192, 128, -2], vue: 46 },
+  jambeCiel: { flex: 0.8, E: [124, 27, 19], W: [146, 44, 9] }, genouxPoitrine: { K: [140, 41, 9], F: [177, 28, 9], E: [124, 35, 27], W: [149, 41, 7], tient: [[1, 0.3, "devant"], [2, 0.3, "devant"]] },
+  quadriceps: { leve: 4.5, W1: [141, 78, 11], E1: [143, 106, 20], tient: [[1, 0.1, "pied"], null], vue: 24 },
+  brasCroise: { leve: 4.5, E1: [177, 129, -1], W1: [181, 128, -27], E2: [178, 111, -24], W2: [190, 126, -7], vue: 46 },
   triceps: { leve: 4.5, E1: [163, 158, 14], W1: [147, 139, 5], E2: [164, 154, -15], W2: [162, 160, 8], vue: 40 },
   pectoraux: { leve: 4.5, E: [143, 110, 22], W: [133, 87, 3], vue: -28 },
   mollet: { W: [219, 121, 17], E: [203, 104, 22] },
-  cloche: { z: { E: 14, W: 10 } },
-  fenteBasse: { E1: [178, 60, 17], W1: [189, 46, -3], E2: [180, 60, -27], W2: [190, 46, -16] },
+  cloche: { N: [193, 49, 0], H: [203, 33, 0], E1: [197, 32, 24], E2: [197, 33, -24], W1: [202, 31, -2], W2: [204, 35, 2] }, // coudes attrapés
+  fenteBasse: { E1: [160, 64, 32], W1: [189, 46, 8], E2: [160, 62, -26], W2: [190, 46, -16], tient: [[1, 0.95, "cuisse"], [1, 0.78, "cuisse"]] },
   // Chaise
   chaiseAssis: ASSIS_CHAISE,
   chaiseBrasHaut: { ...ASSIS_CHAISE, E: [134, 118, 19], W: [134, 143, 14] },
@@ -145,7 +160,9 @@ export function pose3d(profil, nom) {
   o.bassin = d.bassin || o.front;
   o.reglage = [d.courbe ?? profil.a?.[1] ?? 0, d.vrille || 0, d.vue ?? 22, d.pointe || 0]; // courbure du dos, torsion, angle de vue, orteils retournés
   if (d.tient) o.tient = d.tient;
-  if (ALLONGES.test(nom)) o.allonge = [1];
+  for (const k of ["tete", "paumes", "ouvert"]) if (d[k]) o[k] = [d[k]];
+  if (d.coussin) o.coussin = d.coussin;
+  if (d.flex || ALLONGES.test(nom)) o.allonge = [d.flex ? -d.flex : 1];
   return o;
 }
 
@@ -164,7 +181,16 @@ const PASSAGES = {
   "quatrePattes>enfant": { P: [109, 34, 0], N: [160, 41, 0], H: [180, 38, 0], K1: [134, 6, 15], K2: [134, 6, -15], F1: [95, 5.5, 9], F2: [95, 5.5, -9], E1: [183, 17, 19], E2: [183, 17, -19], W1: [190, 4, 17], W2: [190, 4, -17] },
   "quatrePattes>enfantBras": { P: [109, 34, 0], N: [160, 41, 0], H: [180, 38, 0], K1: [134, 6, 15], K2: [134, 6, -15], F1: [95, 5.5, 9], F2: [95, 5.5, -9], E1: [186, 20, 18], E2: [186, 20, -18], W1: [205, 4, 17], W2: [205, 4, -17] },
   "pilAppuiJambesHaut>pilAppuiJambesBas": { K1: [186, 35, 21], K2: [186, 35, 5], F1: [219, 55, 31], F2: [219, 55, 19] }, // les jambes dessinent un arc de cercle
-  "debout>cloche": { P: [150, 84, 0], N: [200, 92, 0], H: [219, 92, 0], E1: [196, 66, 17], E2: [196, 66, -17], W1: [193, 43, 14], W2: [193, 43, -14] },
+  // Hanches qui montent, genoux groupés, puis les jambes passent derrière la tête
+  "dosGenouxPlies>escargot": { P: [140, 40, 0], N: [104, 10, 0], H: [87, 12, 0], K1: [108, 62, 10], K2: [108, 62, -10], F1: [146, 75, 9], F2: [146, 75, -9], E1: [126, 6, 25], E2: [126, 6, -25], W1: [148, 4, 22], W2: [148, 4, -22], courbe: -5 },
+  // Assise entre les talons, puis le dos s'allonge sur le coussin
+  "diamant>heros": { P: [158, 14, 0], N: [154, 66, 0], H: [155, 85, 0], K1: [198, 8, 11], K2: [198, 8, -11], F1: [158, 5.5, 19], F2: [158, 5.5, -19], E1: [138, 40, 30], E2: [138, 40, -30], W1: [130, 18, 30], W2: [130, 18, -30], pointe: 0 },
+  // Le genou se relève, la jambe passe sur le côté, puis se pose
+  "assisTailleur>cerf": { K1: [168, 40, 24], F1: [176, 7, 30], E1: [136, 36, 32], W1: [126, 10, 28], tient: [null, [2, 0.8, "cuisse"]] },
+  // Le bras monte par le côté, sans passer devant le visage
+  "assisTailleur>nuqueLaterale": { E1: [150, 78, 43], W1: [152, 100, 50] },
+  "debout>triceps": { E1: [162, 160, 20], W1: [164, 185, 17], E2: [176, 120, -19], W2: [186, 143, -10] },
+  "debout>cloche": { P: [150, 84, 0], N: [200, 92, 0], H: [219, 92, 0], E1: [196, 66, 17], E2: [196, 66, -17], W1: [193, 43, 10], W2: [193, 43, -10] },
   "dosAllonge>bebeHeureux": { K1: [156, 47, 15], K2: [156, 47, -15], F1: [192, 33, 13], F2: [192, 33, -13], E1: [124, 22, 27], E2: [124, 22, -27], W1: [142, 38, 22], W2: [142, 38, -22] },
   "quatrePattes>pigeon": { P: [130, 41, 0], K1: [161, 19, 13], F1: [125, 12, 1] },
   "dosAllonge>banane": { E1: [113, 34, 18], E2: [113, 34, -18], W1: [112, 57, 13], W2: [112, 57, -13] },
@@ -175,12 +201,14 @@ export function passage(a, b, nomA, nomB) {
   const p = PASSAGES[`${nomA}>${nomB}`], inverse = PASSAGES[`${nomB}>${nomA}`];
   if (!p && !inverse) return null;
   const o = copie(p ? a : b);
-  const { courbe = 0, ...geste } = p || inverse;
+  const { courbe = 0, pointe, ...geste } = p || inverse;
+  if (!geste.tient && ![nomA, nomB].every((n) => D3[n]?.tient)) delete o.tient;
   Object.assign(o, geste);
   const u = [o.N[0] - o.P[0], o.N[1] - o.P[1]], l = Math.hypot(...u) || 1;
   o.front = [u[1] / l, -u[0] / l, 0];
   if (!D3[p ? nomA : nomB]?.bassin) o.bassin = o.front;
   o.reglage[0] = courbe;
+  if (pointe !== undefined) o.reglage[3] = pointe;
   return o;
 }
 // Instant t (0 à 1) du trajet, avec son éventuel geste de passage

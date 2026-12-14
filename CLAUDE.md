@@ -81,7 +81,10 @@ defineEtirement({
 - Colonne : `COURBE` (js/animation.js) ou `courbe` dans `D3` : négatif = dos rond, positif = dos creux. Toujours vérifier une nouvelle pose de côté
   (`profils([...], { cote: true })`) : ventre, cuisses et genoux dans le bon sens.
 - Mains qui tiennent le corps (tête, tibia, mollet) : `tient` dans `D3` (ex. `["nuque", "nuque"]`, `[[1, 0.45, "devant"], [2, 0.45, "devant"]]`), la main suit alors ce qu'elle tient ;
+  autres prises : « crane », « tempe », « dos », « cuisse », « derriere », « dessus », « pied », « orteils » (voir `prise()` dans `js/coach3d.js`) ;
   ne pas placer ces mains à l'œil. Exercice qui alterne droite et gauche : deuxième pose avec `miroir: "nomDeLaPose"`.
+- `D3` accepte aussi `tete` (tête tournée, en degrés), `paumes: 1` (vers le ciel), `flex`, `ouvert` (pieds relâchés) et `coussin` (bolster sous le dos).
+  Une posture qui a sa propre forme a sa propre pose : ne pas emprunter celle d'une autre. Regarder aussi l'entrée (membres, mur et tapis non traversés).
 - Voix : `js/tts.js` reconnaît le genre des voix par leur prénom (`FEMININES`, `MASCULINES`) ; « Automatique » suit le coach affiché.
 - Outils de contrôle non publiés : `.claude/coach.js` (planches de poses, muscles, test de la caméra) et `.claude/controle.js` (sauts, membres sous le tapis).
 
