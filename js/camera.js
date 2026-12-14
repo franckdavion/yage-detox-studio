@@ -12,13 +12,16 @@ const ZONE = { coude: ["epaule", "coude", "poignet"], epaule: ["coude", "epaule"
 
 // Postures que le détecteur juge correctement. Mesuré avec .claude/coach.js (testCamera) : le coach, sous trois angles et avec
 // les deux avatars, obtient toujours 85 % ou plus dans la bonne posture, et nettement moins dans la posture de départ.
+// Mesuré deux fois (version 24). Les quatre flexions avant assises ont la même pose : elles sont traitées ensemble
+// (2 images sur 64 où le corps n'est pas vu ; l'écran le dit alors, sans donner de mauvaise note).
 // Les postures très repliées, en torsion ou allongées sur le côté n'y sont pas : le détecteur les voit mal.
 const VERIFIEES = new Set([
-  "coeur-fondant", "diamant", "double-pigeon", "chenille", "demi-papillon", "heros-couche",
-  "libellule", "chaise-assise", "chaise-ouverture-bras", "chaise-trapezes", "chaise-etirement-haut", "chaise-lateral",
-  "chaise-nuque", "etir-enfant-bras", "etir-cobra", "etir-ischios-assis", "etir-quadriceps", "etir-mollets",
-  "etir-jambe-ciel", "etir-fente-basse", "etir-epaule-croisee", "etir-nuque-laterale", "pil-torsion-colonne", "pil-abdos-prep",
-  "pil-flexion-laterale", "pil-ciseaux", "pil-cercles-hanches", "pil-chat", "pil-sirene",
+  "escargot", "coeur-fondant", "diamant", "sphinx", "double-pigeon", "guirlande",
+  "chenille", "demi-papillon", "libellule", "etir-ischios-assis", "chaise-assise", "chaise-ouverture-bras",
+  "chaise-trapezes", "chaise-etirement-haut", "chaise-lateral", "chaise-nuque", "chaise-torsion", "chaise-relaxation",
+  "etir-enfant-bras", "etir-cobra", "etir-mollets", "etir-jambe-ciel", "etir-fente-basse", "etir-epaule-croisee",
+  "etir-nuque-laterale", "pil-torsion-colonne", "pil-flexion-laterale", "pil-ciseaux", "pil-cercles-hanches", "pil-pompes-prep",
+  "pil-chat", "pil-sirene",
 ]);
 export const cameraPour = (p) => cameraPossible() && VERIFIEES.has(p.id);
 

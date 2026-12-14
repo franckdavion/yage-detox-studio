@@ -16,12 +16,12 @@ import { videoFor } from "./data/videos.js";
 // Zones (étirements) et catégories (Pilates) partagent le même filtre
 const ZONES = { ...ZONES_ETIR, ...CATEGORIES_PILATES };
 const ZONES_PAR_LIVRE = { etirements: ZONES_ETIR, pilates: CATEGORIES_PILATES };
-import { speak, stopSpeaking, ttsSupported, frenchVoices } from "./tts.js";
+import { speak, stopSpeaking, ttsSupported, frenchVoices, genreVoix, pickVoice } from "./tts.js";
 import { composer, totalSeconds } from "./sequences.js";
 import { OBJECTIFS } from "./data/objectifs.js";
 import { importFiles, importJSON, removeBook } from "./import.js";
 
-export const APP_VERSION = "23 · coach 3D, muscles et caméra";
+export const APP_VERSION = "24 · tout en 3D, voix de la coach";
 // Contrôle au démarrage : chaque étirement respecte le modèle (console du navigateur)
 verifierEtirements(POSTURES_ETIREMENTS, POSES);
 const view = document.getElementById("view");
@@ -724,6 +724,8 @@ const messageRestauration = ({ seances, livres }) =>
 // ---------- Profil ----------
 function renderProfil() {
   const voices = frenchVoices();
+  // Les voix de l'appareil arrivent parfois après l'affichage : on complète alors la liste
+  if (ttsSupported && !voices.length) speechSynthesis.addEventListener?.("voiceschanged", () => { if (location.hash === "#/profil" && frenchVoices().length) renderProfil(); }, { once: true });
   view.innerHTML = `
     <section class="section"><span class="eyebrow">Réglages</span><h1 style="margin-top:4px">Mon profil</h1></section>
     <section class="section glass panel">
@@ -738,7 +740,8 @@ function renderProfil() {
       ${ttsSupported ? "" : '<p class="alert">La synthèse vocale n\'est pas disponible dans ce navigateur.</p>'}
       <label class="toggle-line" style="margin-top:8px"><input type="checkbox" id="v-on" ${state.voix.active ? "checked" : ""}/> Lire les consignes à voix haute</label>
       <div class="form-row"><label for="v-voice">Voix</label>
-        <select id="v-voice"><option value="">Automatique</option>${voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === state.voix.voiceURI ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></div>
+        <select id="v-voice"><option value="">Automatique (${state.avatar === "homme" ? "masculine, comme le coach" : "féminine, comme la coach"})</option>${voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === state.voix.voiceURI ? "selected" : ""}>${esc(v.name)}${{ femme: " · féminine", homme: " · masculine" }[genreVoix(v)] || ""}</option>`).join("")}</select></div>
+      ${voices.length && !state.voix.voiceURI && genreVoix(pickVoice()) === (state.avatar === "homme" ? "femme" : "homme") ? `<p class="muted" style="font-size:.85rem">Aucune voix française ${state.avatar === "homme" ? "masculine" : "féminine"} n'est installée sur cet appareil. Tu peux en ajouter une dans ses réglages (iPhone : Accessibilité, puis les voix du contenu énoncé).</p>` : ""}
       <div class="form-row"><label for="v-rate">Vitesse de lecture : <span id="v-rate-l">${state.voix.vitesse}</span></label>
         <input type="range" id="v-rate" min="0.7" max="1.2" step="0.02" value="${state.voix.vitesse}"/></div>
       <div class="form-grid">

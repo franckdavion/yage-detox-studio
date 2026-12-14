@@ -9,11 +9,12 @@ Application web de yoga interactive : bibliothèque de postures, séances détox
 Lecteur commun : **coach 3D** (femme ou homme) pour toutes les disciplines, animé en temps réel : il suit les phases, le souffle et la voix, regarde l'élève pendant l'installation et se tourne du doigt ou avec le bouton d'angle ; avatar femme / homme, vitesse de lecture (0,75× à 1,5×, voix comprise), barre de progression de l'exercice (déplaçable pendant la tenue), onde vocale, lecture / pause / précédent / suivant. Une posture peut aussi fournir un rendu 3D réaliste pré-rendu (`rendu3d: { femme: "…mp4", homme: "…mp4" }`) : le lecteur l'affiche à la place du personnage, synchronisé avec la pause et la vitesse.
 - **Muscles colorés** : les muscles étirés s'allument en ambre sur le coach, ceux qui travaillent en bleu, avec leur légende (bouton pour masquer).
 - **Séance sur mesure** : un objectif, un niveau, une durée ; la séance est composée selon les muscles, les thèmes et les contraintes du profil.
+- **Voix** : en réglage « Automatique », elle suit le coach affiché (féminine pour la coach, masculine pour le coach), parmi les voix françaises de l'appareil. Une autre voix peut être choisie dans le Profil.
 - **Me corriger** : la caméra compare ta posture à celle du coach (note d'alignement et conseils vocaux), pour les postures que le détecteur voit bien. Aucune image n'est enregistrée ni envoyée. Repère de pratique, pas un avis médical.
 
 ## Boucles vidéo (MP4)
 
-Un exercice peut avoir sa boucle vidéo (`<video autoplay loop muted playsinline>`), déclarée dans `js/data/videos.js` et rangée dans `assets/videos/` : elle remplace le personnage animé dans le lecteur, la fiche et la carte de la bibliothèque, suit la pause et la vitesse de lecture, et peut se caler sur le souffle (`souffle: true`). Sans vidéo, ou si le fichier ne se charge pas, le personnage animé s'affiche. Format et procédure : `assets/videos/README.md`.
+Un exercice peut avoir sa boucle vidéo (`<video autoplay loop muted playsinline>`), déclarée dans `js/data/videos.js` et rangée dans `assets/videos/` : elle remplace le personnage animé dans le lecteur, la fiche et la carte de la bibliothèque, suit la pause et la vitesse de lecture, et peut se caler sur le souffle (`souffle: true`). Aujourd'hui, aucun exercice n'en utilise : tous sont montrés par le coach 3D. Format et procédure : `assets/videos/README.md`.
 
 ## Phase 1 — Moteur Yin
 

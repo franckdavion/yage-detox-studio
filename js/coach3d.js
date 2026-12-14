@@ -180,18 +180,26 @@ class Coach {
     bas.position.copy(bas.parent.worldToLocal(P.clone()));
     const fb = D(j.bassin);
     const pencher = (v, axe, a) => v.clone().applyAxisAngle(axe, a);
-    const c = courbe * 0.085 + (souffle - 0.5) * 0.05;
+    const c = -courbe * 0.085 - (souffle - 0.5) * 0.05; // c positif : le dos s'arrondit (bassin redressé, haut du dos enroulé)
     // Grande flexion : les hanches font leur part, puis le bas du dos s'arrondit
     const cuisses = V(j.K1).add(V(j.K2)).multiplyScalar(0.5).sub(P).normalize();
     const flexion = cuisses.dot(f) > 0 || cuisses.dot(u) > 0 ? Math.acos(Math.max(-1, Math.min(1, -cuisses.dot(u)))) : 0;
-    const arrondi = -Math.min(1.2, Math.max(0, flexion - 1.3) * 0.74);
-    const ub = pencher(u, droite, c * 1.1 + arrondi);
-    this.orienter("pelvis", Y, Z, ub, pencher(fb, droite, c * 1.1 + arrondi));
-    OS.dos.forEach((nom, i) => {
-      const k = [0.55, 0, -0.75][i], ui = pencher(u, droite, c * k + arrondi * [0.62, 0.2, -0.25][i]);
-      const fi = pencher(i === 0 ? f.clone().lerp(fb, 0.5).normalize() : f, u, -(vrille * Math.PI / 180) * [0.3, 0.65, 1][i]);
-      this.orienter(nom, Y, Z, ui, pencher(fi, droite, c * k + arrondi * [0.62, 0.2, -0.25][i]));
-    });
+    const arrondi = Math.min(1.2, Math.max(0, flexion - 1.3) * 0.74);
+    // « cale » compense la courbure : les épaules arrivent à l'endroit voulu par la pose, dos rond ou dos droit
+    const colonne = (cale) => {
+      const b = c * 1.1 + arrondi * 1.4 + cale;
+      this.orienter("pelvis", Y, Z, pencher(u, droite, b), pencher(fb, droite, b));
+      OS.dos.forEach((nom, i) => {
+        const k = c * [0.55, 0, -0.75][i] + arrondi * [0.62, 0.2, -0.25][i] + cale;
+        const fi = pencher(i === 0 ? f.clone().lerp(fb, 0.5).normalize() : f, u, -(vrille * Math.PI / 180) * [0.3, 0.65, 1][i]);
+        this.orienter(nom, Y, Z, pencher(u, droite, k), pencher(fi, droite, k));
+      });
+    };
+    const incline = (v, x, y) => Math.atan2(v.dot(y), v.dot(x)); // angle dans le plan du dos
+    const repos = this.repos.neck_01.p.clone().sub(this.repos.pelvis.p);
+    colonne(0);
+    const ecart = incline(this.ou("neck_01").sub(this.ou("pelvis")), u, f) - Math.atan2(repos.z, repos.y);
+    if (Math.abs(ecart) > 0.01) colonne(ecart);
     const ft = pencher(f, u, -(vrille * Math.PI / 180));
 
     // Tête : prolonge le cou ; le visage reste dans l'axe de la poitrine
@@ -205,7 +213,7 @@ class Coach {
     // Mains jointes devant le cœur : paume contre paume, doigts vers le haut
     const ecartMains = Math.hypot(...j.W1.map((v, i) => v - j.W2[i]));
     const priere = j.W1[1] > 25 ? Math.max(0, Math.min(1, (12 - ecartMains) / 6)) * (Math.abs(j.W1[0] - j.W2[0]) < 2 ? 1 : 0) : 0;
-    for (const n of [1, 2]) { this.jambe(n, V(j["K" + n]), V(j["F" + n]), fb, pointe); this.bras(n, V(j["E" + n]), V(j["W" + n]), u, ft, priere, souffle); }
+    for (const n of [1, 2]) { this.jambe(n, V(j["K" + n]), V(j["F" + n]), fb, pointe, u); this.bras(n, V(j["E" + n]), V(j["W" + n]), u, ft, priere, souffle); }
   }
 
   // Pose clé : rotation de chaque os et position des appuis, calculées une seule fois
@@ -356,10 +364,13 @@ class Coach {
 
   ou(nom) { return this.os[nom].getWorldPosition(new T.Vector3()); }
 
-  jambe(n, K, F, f, pointe = 0) {
+  jambe(n, K, F, f0, pointe = 0, u = null) {
     const c = OS.c[n], { cuisse, tibia } = this.long, r = (x) => this.repos[x + "_" + c].p;
     const Z = new T.Vector3(0, 0, 1), Y = new T.Vector3(0, 1, 0);
     const A = this.ou("thigh_" + c);
+    // Avant du genou : celui du bassin, tourné avec la cuisse (hanche fléchie à 90° : il regarde vers la tête)
+    const axeJambe = F.clone().sub(A).normalize(), f = f0.clone();
+    if (u) { const g = f0.clone().multiplyScalar(-axeJambe.dot(u)).addScaledVector(u, axeJambe.dot(f0)); if (g.length() > 0.3) f.copy(g.normalize()); }
     // Genou presque tendu : il se plie vers l'avant du corps
     const pole = K.clone().addScaledVector(f, 0.03);
     let g = this.plier(A, F, pole, cuisse, tibia, 0.055);

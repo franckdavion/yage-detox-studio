@@ -78,6 +78,9 @@ defineEtirement({
 - `js/coach3d.js` : moteur (three.js, squelette, appuis au sol, caméra, lumière) ; `js/personnage3d.js` : lien avec le lecteur, les fiches et les cartes.
 - Modèles : `assets/coach/coach-femme.glb` et `coach-homme.glb`, créés avec MakeHuman/MPFB (CC0). Ne pas publier de rig ni d'animation Mixamo.
 - three.js r170 (licence MIT) est dans `js/vendor/` : pas de CDN, l'app fonctionne hors ligne.
+- Colonne : `COURBE` (js/animation.js) ou `courbe` dans `D3` : négatif = dos rond, positif = dos creux. Toujours vérifier une nouvelle pose de côté
+  (`profils([...], { cote: true })`) : ventre, cuisses et genoux dans le bon sens.
+- Voix : `js/tts.js` reconnaît le genre des voix par leur prénom (`FEMININES`, `MASCULINES`) ; « Automatique » suit le coach affiché.
 - Outils de contrôle non publiés : `.claude/coach.js` (planches de poses, muscles, test de la caméra) et `.claude/controle.js` (sauts, membres sous le tapis).
 
 ## Muscles, séances sur mesure, caméra

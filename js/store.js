@@ -33,6 +33,12 @@ function load() {
 
 export const state = load();
 
+// Version 24 : la voix suit le coach. Une ancienne voix masculine enregistrée repasse une seule fois en « Automatique ».
+if (!state.voix.suitCoach) {
+  if (/thomas|nicolas|jacques|daniel|eddy|reed|rocko|grandpa|\bpaul\b|claude|henri/i.test(state.voix.voiceURI || "")) state.voix.voiceURI = "";
+  state.voix.suitCoach = true;
+}
+
 export function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
