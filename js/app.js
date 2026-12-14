@@ -21,7 +21,7 @@ import { composer, totalSeconds } from "./sequences.js";
 import { OBJECTIFS } from "./data/objectifs.js";
 import { importFiles, importJSON, removeBook } from "./import.js";
 
-export const APP_VERSION = "24 · tout en 3D, voix de la coach";
+export const APP_VERSION = "25 · appuis sur les mains plus naturels";
 // Contrôle au démarrage : chaque étirement respecte le modèle (console du navigateur)
 verifierEtirements(POSTURES_ETIREMENTS, POSES);
 const view = document.getElementById("view");

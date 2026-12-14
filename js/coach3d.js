@@ -429,7 +429,11 @@ class Coach {
     this.orienter("clavicle_" + c, d0, Y, repos.addScaledVector(u, leve * 0.42 + (souffle - 0.5) * 0.07).addScaledVector(f, devant * 0.16), u);
 
     const A = this.ou("upperarm_" + c), { bras, avant } = this.long;
-    const g = this.plier(A, W, E, bras, avant);
+    // Main en appui sous l'épaule : le coude se plie toujours vers les pieds, jamais vers la tête
+    const versMain = W.clone().sub(A).normalize(), porte = W.y < 0.07 ? Math.max(0, Math.min(1, (-versMain.y - 0.6) / 0.25)) * (1 - Math.abs(u.y)) : 0;
+    const coude = E.clone();
+    if (porte > 0) { const av = coude.clone().sub(A).dot(u) - versMain.dot(u) * coude.clone().sub(A).dot(versMain); coude.addScaledVector(u, -porte * Math.max(0, av + 0.06)); }
+    const g = this.plier(A, W, coude, bras, avant);
     const pli0 = new T.Vector3().crossVectors(r("lowerarm").clone().sub(r("upperarm")), r("hand").clone().sub(r("lowerarm")));
     const db = g.milieu.clone().sub(A).normalize(), da = g.bout.clone().sub(g.milieu).normalize();
     const pli = new T.Vector3().crossVectors(db, da);
@@ -442,7 +446,7 @@ class Coach {
     const poignet = g.bout;
     const lisse = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
     const pose = 1 - lisse(0.05, 0.11, poignet.y);
-    const plat = da.clone().multiplyScalar(1.5).addScaledVector(u, 0.7).setY(0).normalize();
+    const plat = da.clone().multiplyScalar(1.5 - porte).addScaledVector(u, 0.7 + porte).setY(0).normalize(); // doigts vers l'avant
     const doigts = da.clone().lerp(plat, pose).normalize();
     const paume = dehors.clone().negate().addScaledVector(f, -0.15).lerp(Y.clone().negate(), pose);
     if (priere) doigts.lerp(u.clone().multiplyScalar(0.85).addScaledVector(f, 0.45), priere).normalize();
