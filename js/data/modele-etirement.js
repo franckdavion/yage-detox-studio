@@ -114,6 +114,7 @@ export function defineEtirement(spec) {
     duree: rythme ? minuteur.respirations * 10 : minuteur.duree,
     respirations: rythme ? minuteur.respirations : undefined,
     souffle: personnage.expiration ? "alterne" : undefined,
+    souffleCues: etapes.souffle, // mouvement rythmé : ce que dit la voix à l'inspiration et à l'expiration
     cotes: !!minuteur.cotes,
     // Facultatif
     muscles: spec.muscles,

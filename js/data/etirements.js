@@ -51,6 +51,7 @@ export const POSTURES_ETIREMENTS = [
         "À l'expiration, arrondis le dos vers le plafond, menton vers la poitrine, nombril vers la colonne.",
         "Enchaîne lentement au rythme de ton souffle.",
       ],
+      souffle: { inspire: "Inspire, creuse doucement le dos.", expire: "Expire, arrondis le dos." },
       maintien: {
         respiration: "Laisse ton souffle guider le mouvement : inspire, dos creux ; expire, dos rond.",
         reperes: ["Inspire : dos creux", "Expire : dos rond", "Le mouvement part du bassin"],

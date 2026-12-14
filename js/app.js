@@ -16,12 +16,13 @@ import { videoFor } from "./data/videos.js";
 // Zones (étirements) et catégories (Pilates) partagent le même filtre
 const ZONES = { ...ZONES_ETIR, ...CATEGORIES_PILATES };
 const ZONES_PAR_LIVRE = { etirements: ZONES_ETIR, pilates: CATEGORIES_PILATES };
-import { speak, stopSpeaking, ttsSupported, frenchVoices, genreVoix, pickVoice } from "./tts.js";
+import { speak, stopSpeaking, ttsSupported, frenchVoices, genreVoix, pickVoice, dureeParole } from "./tts.js";
+import { Geste, planDe } from "./gestes.js";
 import { composer, totalSeconds } from "./sequences.js";
 import { OBJECTIFS } from "./data/objectifs.js";
 import { importFiles, importJSON, removeBook } from "./import.js";
 
-export const APP_VERSION = "29 · yoga des yeux avec ton coach, chaise plus naturelle";
+export const APP_VERSION = "30 · la voix et les gestes avancent ensemble";
 // Contrôle au démarrage : chaque étirement respecte le modèle (console du navigateur)
 verifierEtirements(POSTURES_ETIREMENTS, POSES);
 const view = document.getElementById("view");
@@ -413,7 +414,15 @@ function renderPosture(id) {
   view.querySelector("#corriger")?.addEventListener("click", () => openPlayer([{ posture: p, duree: p.duree }], { titre: "Pratique libre", camera: true }));
   view.querySelector("#listen")?.addEventListener("click", () => {
     stopSpeaking();
-    speak([p.nom, ...(p.entree || []), ...matchedAdaptations(p).map(([, t]) => "Pour toi : " + t)], { force: true });
+    // Le coach de la fiche fait chaque geste quand la voix l'annonce, et l'étape lue se met en avant
+    const anim = stopViewAnims[0], plan = planDe(p), geste = new Geste(0), t0 = performance.now(), pas = view.querySelectorAll("#entry-anim + .steps li");
+    const marquer = (n) => pas.forEach((li, k) => li.classList.toggle("lue", k === n));
+    const suivi = (anim.suivi = (now) => ({ phase: "installation", t: now - t0, geste: geste.valeur(now - t0), demo: geste.depuis ? now - t0 - geste.depuis : 0, parle: true }));
+    speak([p.nom, ...(p.entree || []), ...matchedAdaptations(p).map(([, t]) => "Pour toi : " + t)], { force: true, surPhrase: (i) => {
+      if (anim.suivi !== suivi) return;
+      marquer(i - 1);
+      if (p.entree[i - 1]) geste.aller(plan.entree[Math.min(i - 1, plan.entree.length - 1)], performance.now() - t0, dureeParole(p.entree[i - 1]));
+    } }).then(() => { if (anim.suivi === suivi) { anim.suivi = null; marquer(-1); } });
   });
   view.onclick = (e) => {
     const c = e.target.closest("[data-contrainte]");
@@ -758,6 +767,16 @@ function renderProfil() {
       <div class="form-row"><label for="ia-key">Clé API</label><input type="password" id="ia-key" autocomplete="off" placeholder="sk-ant-…" value="${esc(state.ia.cle)}"/></div>
       <div class="form-row"><label for="ia-model">Modèle</label><input id="ia-model" value="${esc(state.ia.modele)}"/></div>
     </section>
+    ${navigator.standalone || matchMedia("(display-mode: standalone)").matches ? "" : `<section class="section glass panel">
+      <h2>Sur ton iPhone</h2>
+      <p class="muted" style="font-size:.9rem">Installe l'app pour l'ouvrir en plein écran, même sans connexion :</p>
+      <ol class="muted" style="font-size:.92rem">
+        <li>Ouvre cette page dans Safari et touche le bouton de partage (le carré avec une flèche). S'il n'est pas visible, touche d'abord « ••• ».</li>
+        <li>Fais défiler et choisis « Sur l'écran d'accueil ».</li>
+        <li>Laisse « Ouvrir comme app web » activé s'il est proposé, puis touche « Ajouter ».</li>
+      </ol>
+      <p class="muted" style="font-size:.85rem;margin-top:8px">L'app installée a sa propre mémoire : si tu as déjà des séances ici, exporte-les plus bas, puis restaure-les dans l'app.</p>
+    </section>`}
     <section class="section glass panel">
       <h2>Sur ta télé</h2>
       <p class="muted" style="font-size:.9rem">Avec une Apple TV, ou une télé compatible AirPlay, sur le même Wi-Fi :</p>

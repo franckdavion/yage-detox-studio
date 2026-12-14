@@ -3,6 +3,8 @@
 // Consignes reformulées ; les images de la fiche ne sont pas reproduites.
 // Chaque exercice a un « motif » de regard que le visage guide anime (voir js/eyes.js),
 // un nombre de répétitions et une durée de cycle (secondes par répétition).
+// Voix calée sur le regard : « guide.reperes » = [instant dans le cycle, phrase lue les premiers tours, mot affiché] ;
+// « reperesVoix » = [part de l'exercice écoulée, phrase] ; « debutVoix » = première phrase.
 
 export const LIVRE_YEUX = {
   id: "yoga-yeux",
@@ -30,6 +32,7 @@ const base = {
 const palming = {
   ...base,
   id: "yeux-palming",
+  debutVoix: "Savoure l'obscurité et la chaleur de tes mains.",
   sanskrit: "Repos",
   nom: "Le palming",
   famille: "Repos des yeux, mains en coupe",
@@ -59,6 +62,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-installation",
+    debutVoix: "Garde la tête droite et le visage détendu.",
     sanskrit: "Préparation",
     nom: "Se préparer",
     famille: "Mise en condition, assise",
@@ -87,6 +91,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-vertical",
+    guide: { tours: 2, reperes: [[0, "Descends le regard.", "En bas"], [0.5, "Remonte tout en haut.", "En haut"]] },
     sanskrit: "Gym des yeux",
     nom: "Haut et bas",
     famille: "Mouvement des yeux, vertical",
@@ -105,6 +110,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-horizontal",
+    guide: { tours: 2, reperes: [[0, "Va vers la droite.", "À droite"], [0.5, "Reviens vers la gauche.", "À gauche"]] },
     sanskrit: "Gym des yeux",
     nom: "Droite et gauche",
     famille: "Mouvement des yeux, horizontal",
@@ -123,6 +129,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-diagonales",
+    guide: { tours: 2, reperes: [[0, "En haut, à droite.", "En haut, à droite"], [0.5, "En bas, à gauche.", "En bas, à gauche"]] },
     sanskrit: "Gym des yeux",
     nom: "Les diagonales",
     famille: "Mouvement des yeux, diagonal",
@@ -143,6 +150,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-cercles",
+    guide: { tours: 1, reperes: [[0, "Dessine un grand cercle.", "Un grand cercle"]] },
     sanskrit: "Gym des yeux",
     nom: "Les cercles",
     famille: "Mouvement des yeux, circulaire",
@@ -163,6 +171,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-quatre-directions",
+    guide: { tours: 2, reperes: [[0, "Tout en haut.", "En haut"], [0.175, "À droite.", "À droite"], [0.425, "En bas.", "En bas"], [0.675, "À gauche.", "À gauche"]] },
     sanskrit: "Gym des yeux",
     nom: "Regard au loin",
     famille: "Regard dans les 4 directions",
@@ -181,6 +190,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-infini",
+    guide: { tours: 1, reperes: [[0, "Dessine un grand huit couché.", "Un grand huit"]] },
     sanskrit: "Gym des yeux",
     nom: "Le signe infini",
     famille: "Mouvement des yeux, huit couché",
@@ -199,6 +209,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-pres-loin",
+    guide: { tours: 2, toujours: true, reperes: [[0, "Inspire, le doigt approche.", "Inspire"], [0.5, "Expire, le doigt s'éloigne.", "Expire"]] },
     sanskrit: "Mise au point",
     nom: "De près, de loin",
     famille: "Accommodation, index",
@@ -223,6 +234,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-un-oeil",
+    guide: { tours: 2, reperes: [[0, "Regarde un objet net, au loin.", "Au loin"], [0.45, "Puis un objet encore plus loin.", "Encore plus loin"]] },
     sanskrit: "Mise au point",
     nom: "Un œil à la fois",
     famille: "Accommodation, un œil",
@@ -247,6 +259,8 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-fixation",
+    debutVoix: "Fixe la flamme, sans cligner.",
+    reperesVoix: [[0.55, "Ferme les yeux, et garde l'image en toi."]],
     sanskrit: "Concentration",
     nom: "Fixer la flamme",
     famille: "Fixation d'un objet immobile",
@@ -268,6 +282,8 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-stylos",
+    guide: { tours: 1, reperes: [[0.25, "Le stylo de gauche.", "À gauche"], [0.75, "Celui de droite.", "À droite"]] },
+    reperesVoix: [[1 / 3, "Écarte un peu les stylos."], [2 / 3, "Écarte-les encore un peu."]],
     sanskrit: "Élasticité",
     nom: "Les deux stylos",
     famille: "Alternance de deux points",
@@ -291,6 +307,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-ecrire",
+    guide: { tours: 2, reperes: [[0, "Trace un grand Z.", "Z"], [0.34, "Puis un E.", "E"], [0.56, "Et un N.", "N"]] },
     sanskrit: "Gym des yeux",
     nom: "Écrire sur le mur",
     famille: "Tracer des lettres avec le regard",
@@ -309,6 +326,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-cinq-objets",
+    guide: { tours: 3, reperes: [[0, "Le bout de ton nez.", "Le nez"], [0.15, "Ton bras.", "Le bras"], [0.35, "Ton pouce.", "Le pouce"], [0.55, "Un objet proche.", "Un objet proche"], [0.75, "Et au loin.", "Au loin"]] },
     sanskrit: "Relaxation",
     nom: "Les cinq objets",
     famille: "Relaxation, regard du proche au lointain",
@@ -331,6 +349,8 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-tete-mobile",
+    guide: { tours: 1, reperes: [[0, "Tourne doucement la tête, le regard ne bouge pas.", "Regard fixe"]] },
+    reperesVoix: [[0.5, "Maintenant, de haut en bas."]],
     sanskrit: "Nuque et regard",
     nom: "Regard fixe, tête mobile",
     famille: "Cervicales et regard",
@@ -353,6 +373,7 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-serrer",
+    guide: { tours: 5, reperes: [[0, "Ferme fort.", "Ferme"], [0.6, "Ouvre grand.", "Ouvre"]] },
     sanskrit: "Circulation",
     nom: "Fermer fort, ouvrir",
     famille: "Contraction et relâchement",
@@ -371,6 +392,8 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-papillon",
+    guide: { tours: 0, reperes: [[0, "", "Comme un papillon"]] },
+    debutVoix: "Bats doucement des paupières, sans effort.",
     sanskrit: "Hydratation",
     nom: "Le papillon",
     famille: "Clignements doux",
@@ -393,6 +416,8 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-clignements",
+    debutVoix: "Cligne rapidement des yeux.",
+    reperesVoix: [[0.2, "Garde maintenant les yeux ouverts, le regard posé."]],
     sanskrit: "Final",
     nom: "Clignements et regard posé",
     famille: "Clignements rapides puis regard fixe",
@@ -410,6 +435,8 @@ export const POSTURES_YEUX = [
   {
     ...base,
     id: "yeux-massage",
+    debutVoix: "De petits cercles, très doux, du bout des doigts.",
+    reperesVoix: [[0.5, "Change de sens."]],
     sanskrit: "Massage",
     nom: "Massage de l'orbite",
     famille: "Auto-massage doux",

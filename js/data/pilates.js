@@ -50,7 +50,7 @@ function definePilates(s) {
     optimisation: s.etapes.reperes,
     visualisation: s.etapes.visualisation || "",
     sortie: s.etapes.relachement,
-    // Consignes vocales calées sur chaque respiration
+    // Consignes vocales calées sur chaque respiration : « preparation » est la pose d'inspiration, « mouvement » celle d'expiration
     souffleCues: s.etapes.souffle,
     tts: { maintien: `${s.etapes.souffle.inspire} ${s.etapes.souffle.expire}` },
     personnage: { depart: s.personnage.depart, posture: s.personnage.preparation, expiration: s.personnage.mouvement },
@@ -283,7 +283,7 @@ export const POSTURES_PILATES = [
       visualisation: "Ton buste s'élève comme le cou d'un cygne.",
       relachement: ["Repose le front et recule en posture de l'enfant."],
     },
-    personnage: { depart: "ventre", preparation: "pilVentreMains", mouvement: "pilCygne" },
+    personnage: { depart: "ventre", preparation: "pilCygne", mouvement: "pilVentreMains" },
     adaptations: { dos: "Reste sur les avant-bras, comme le sphinx." },
     eviter: ["grossesse"],
   }),
@@ -302,7 +302,7 @@ export const POSTURES_PILATES = [
       visualisation: "Tes pieds tracent un cercle sur un grand tableau.",
       relachement: ["Repose les pieds au sol et allonge-toi sur le dos."],
     },
-    personnage: { depart: "pilAppuiAvantBras", preparation: "pilAppuiJambesHaut", mouvement: "pilAppuiJambesBas" },
+    personnage: { depart: "pilAppuiAvantBras", preparation: "pilAppuiJambesBas", mouvement: "pilAppuiJambesHaut" },
     adaptations: { dos: "Garde les genoux pliés et fais de tout petits cercles." },
     eviter: ["dos"],
   }),

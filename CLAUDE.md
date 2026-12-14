@@ -39,6 +39,8 @@ Facultatif : `adaptations` (clés `genoux`, `dos`, `hanches`, `epaules`, `chevil
    ne suffit pas (jambes croisées, bras écartés, torsion, angle de vue) et `PASSAGES` quand le geste direct traverserait le corps.
    `js/corps.js` ne dessine plus que le personnage de secours (appareil sans WebGL, modèle non chargé).
 3. L'ajouter à un programme de `PROGRAMMES_ETIREMENTS` si c'est pertinent (au moins « Étirements complets »).
+   Ajouter aussi sa ligne dans `js/gestes.js` (avancée du geste à la fin de chaque phrase d'installation) : c'est ce qui cale le coach sur la voix.
+   Mouvement rythmé : renseigner `etapes.souffle: { inspire, expire }` ; `personnage.posture` est la pose d'inspiration, `expiration` celle d'expiration.
 4. Incrémenter `VERSION` dans `sw.js` et `APP_VERSION` dans `js/app.js`.
 5. Tester (aucune alerte « [Modèle étirement] » dans la console, fiche, carte et lecteur corrects), puis commit et push sur `main`.
 
@@ -89,6 +91,8 @@ defineEtirement({
   `croises(...)` et `ensemble(...)` (`js/poses3d.js`) : doigts croisés ou mains jointes, la gauche suit la droite. Dans `PASSAGES`, `tient: null` libère les mains.
 - Yoga des yeux : `js/regard3d.js` montre le visage du coach en gros plan (regard, paupières séparées, tête, mains, bougie, stylos) à partir des motifs de `js/eyes.js`,
   dont le dessin ne sert plus que de secours. Contrôle : `yeux([["yeux-palming", "tenue", 1000]])` dans `.claude/coach.js`. Il agit en miroir : « à droite » = droite de l'écran.
+- Voix et gestes : la voix mène. `js/gestes.js` (`PLANS`, droite/gauche échangées au deuxième côté), `derouler()` (installation, sortie), `annoncer()` et `allure()` (tenue)
+  dans `js/player.js` ; yeux : `guide`, `reperesVoix`, `debutVoix` dans `js/data/yeux.js`. Après tout changement : `voix(null)` dans `.claude/voix.js` (aucun « COUPE » ni « INCOMPLET »).
 - Voix : `js/tts.js` reconnaît le genre des voix par leur prénom (`FEMININES`, `MASCULINES`) ; « Automatique » suit le coach affiché.
 - Outils de contrôle non publiés : `.claude/coach.js` (planches de poses, muscles, test de la caméra) et `.claude/controle.js` (sauts, membres sous le tapis).
 

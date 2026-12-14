@@ -60,11 +60,18 @@ export function creerRegard3d(el, posture, { decor = "", interactif = false, fix
     return { a: pose(MAINS[motif]) };
   }
 
-  function calculer({ phase, t = 0, length = 0, breath = null, parle = false }) {
+  function calculer({ phase, t = 0, length = 0, breath = null, parle = false, geste: g = null, demo = 0 }) {
     const souffle = breath ?? (Math.sin(t / 1700) + 1) / 2;
     let s = motion("neutre", t, cycle, 0), m = 0, texte, geste = null, tenue = false;
     if (phase === "tenue") { s = motion(motif, t, cycle, length); m = 1; tenue = true; texte = s.label; }
     else if (phase === "installation") {
+      const reel = t;
+      if (g !== null) t = 1400 + g * (motif === "palming" ? 5800 : 2600); // les mains avancent avec la voix
+      if (g > 0 && !MAINS[motif]) { // sans les mains : le regard montre l'exercice pendant que la voix le décrit
+        const m0 = motion(motif, demo, cycle, 0), k = doux(demo / 700);
+        s = { ...m0, gx: m0.gx * k, gy: m0.gy * k, head: m0.head.map((v) => v * k) };
+        tenue = true;
+      }
       texte = "Je m'installe, tête droite";
       if (motif === "palming" && t > 1400 && t < 7200) { // les paumes se frottent pour se réchauffer
         const k = 0.5 - 0.5 * Math.cos(((t - 2300) / 2900) * Math.PI * 16);
@@ -79,11 +86,17 @@ export function creerRegard3d(el, posture, { decor = "", interactif = false, fix
         if (motif === "unoeil") s.open = [1 - doux((t - 2900) / 600), 1];
         if (motif === "palming") texte = "Mains chaudes en coque";
       }
+      t = reel;
     } else if (phase === "sortie") {
+      const reel = t;
+      if (g !== null) t = 300 + (1 - g) * 3100;
+      if (g !== null && !MAINS[motif] && motif !== "fixation" && /ferme les yeux/i.test(posture.sortie?.[0] || "")) { const o = doux(g * 1.4 - 0.2); s.open = [o, o]; s.noBlink = o < 0.9; }
+      if (motif === "fixation" && g !== null) { const o = doux(1.2 - g * 1.4); s.open = [o, o]; s.noBlink = true; }
       m = 1 - doux((t - 300) / 2400);
       texte = "Je relâche le regard";
       if (motif === "palming" || motif === "massage") { const o = doux((t - 2200) / 1200); s.open = [o, o]; s.noBlink = t < 3400; }
       if (motif === "unoeil") s.open = [doux((t - 600) / 700), 1];
+      t = reel;
     } else texte = "Namasté";
     return { s, m, geste, t, length, tenue, souffle, parle, texte };
   }

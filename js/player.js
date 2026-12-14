@@ -1,7 +1,8 @@
 // Lecteur de séance : installation guidée → tenue minutée avec souffle → sortie → posture suivante.
 // Deux modes : « statique » (Yin, minuteur long) et « flux » (styles dynamiques, compteur de respirations).
 import { state, save, matchedAdaptations } from "./store.js";
-import { speak, stopSpeaking, pauseSpeaking, resumeSpeaking, isSpeaking } from "./tts.js";
+import { speak, stopSpeaking, pauseSpeaking, resumeSpeaking, isSpeaking, resteParole, dureeParole } from "./tts.js";
+import { Geste, planDe, enMiroir, sansChangement } from "./gestes.js";
 import { esc, fmt, icon, postureFigure } from "./ui.js";
 import { createCharacter } from "./animation.js";
 import { videoFor } from "./data/videos.js";
@@ -26,6 +27,8 @@ function expand(entries) {
   }
   return out;
 }
+
+const enMiroirSi = (oui, t) => (oui ? enMiroir(t) : t);
 
 let current = null;
 
@@ -159,10 +162,7 @@ class Session {
         save();
         if (!state.voix.active) {
           // Voix coupée en cours de consignes : on laisse le temps de les lire à l'écran
-          if (this.waitingVoice) {
-            this.waitingVoice = false;
-            this.phaseLength = this.elapsed + (this.phase === "installation" ? 30000 : 15000);
-          }
+          if (this.waitingVoice) this.lireEnSilence();
           stopSpeaking();
         }
       }
@@ -259,6 +259,10 @@ class Session {
       breath: this.phase === "tenue" ? this.breathEased : null,
       inhale: this.phase === "tenue" ? this.inhaling : null,
       parle: !this.paused && isSpeaking(),
+      geste: this.geste ? this.geste.valeur(this.elapsed) : null,
+      demo: this.geste?.depuis ? this.elapsed - this.geste.depuis : 0,
+      paupieres: !!this.paupieres,
+      premier: this.phase === "tenue" && this.elapsed < this.breathIn,
     });
   }
 
@@ -346,6 +350,13 @@ class Session {
     if (this.video && phase !== "tenue") this.video.playbackRate = speed();
     this.elapsed = 0;
     this.spoken = new Set();
+    if (phase !== "sortie") this.paupieres = false; // « ferme les yeux » : le coach le fait aussi
+    this.geste = null;       // avancée du coach, donnée par la phrase lue
+    this.deroule = null;     // phrases de l'installation ou de la sortie
+    this.attente = null;     // conseil à dire dès que la voix est libre
+    this.repere = -1;        // dernier repère du souffle ou du regard annoncé
+    this.etire = false;      // la phrase en cours décrit un geste : le geste l'attend
+    this.tempo = 1;
     stopSpeaking();
     const { posture, cote } = this.step;
     const r = this.refs;
@@ -370,18 +381,12 @@ class Session {
       chime(520);
       const second = cote === "gauche";
       const adapt = matchedAdaptations(posture).map(([, t]) => t);
-      const lines = second
-        ? [posture.secondCote || `Côté gauche. Reprends ${posture.nom} en miroir.`, "Prends le temps de bien t'installer."]
-        : [`${posture.nom}.`, ...posture.entree, ...adapt.map((t) => "Pour toi : " + t)];
-      r.cue.textContent = second ? "Même posture, de l'autre côté, en miroir." : posture.entree[0];
-      this.cueQueue = second ? [] : posture.entree.slice(1);
-      this.phaseLength = state.voix.active ? 0 : (second ? 15000 : 30000);
-      this.waitingVoice = state.voix.active;
-      if (state.voix.active) {
-        this.speakSeq(lines).then(() => {
-          if (this.phaseRun === run && this.waitingVoice) { this.waitingVoice = false; this.phaseLength = this.elapsed + 4000; }
-        });
-      }
+      const plan = planDe(posture), conseils = adapt.map((t) => [enMiroirSi(second, "Pour toi : " + t)]);
+      // Chaque phrase porte l'avancée du geste qu'elle décrit : le coach attend de l'entendre pour bouger
+      this.geste = new Geste(0);
+      this.derouler(second
+        ? [[posture.secondCote || `Côté gauche. Reprends ${posture.nom} en miroir.`, Math.min(1, plan.finale)], ["Prends le temps de bien t'installer.", plan.finale]]
+        : [[`${posture.nom}.`, null, posture.entree[0]], ...posture.entree.map((t, i) => [t, plan.entree[Math.min(i, plan.entree.length - 1)]]), ...conseils], 4000);
       this.setTimeDisplay("Prépare-toi");
     }
     if (phase === "tenue") {
@@ -389,27 +394,24 @@ class Session {
       chime(660);
       this.phaseLength = this.holdMs();
       this.waitingVoice = false;
-      r.cue.textContent = posture.optimisation?.[0] || "Respire lentement par le nez.";
-      // Texte de maintien du modèle (étirements) ou consigne générique
-      this.speakSeq([posture.tts?.maintien || "Reste ici. Relâche les muscles et laisse le souffle s'allonger."]);
-      if (posture.tts?.maintien) r.cue.textContent = posture.tts.maintien;
+      r.cue.textContent = this.texte(posture.optimisation?.[0]) || "Respire lentement par le nez.";
+      // Mouvement guidé (souffle ou regard) : la voix annonce chaque geste au moment où il commence. Sinon, une phrase pour se poser.
+      if (posture.debutVoix || !(posture.souffle === "alterne" || posture.guide)) {
+        const t = this.texte(posture.debutVoix || posture.tts?.maintien || "Reste ici. Relâche les muscles et laisse le souffle s'allonger.");
+        r.cue.textContent = t;
+        speak(t);
+      }
     }
     if (phase === "sortie") {
       r.phase.textContent = "Sortie";
       chime(440);
-      const lines = this.step.posture.sortie || ["Sors doucement de la posture."];
-      r.cue.textContent = lines[0];
-      if (this.camera && this.notes.length > 20) {
-        const moyenne = Math.round(this.notes.reduce((a, b) => a + b, 0) / this.notes.length);
-        r.cue.textContent = `Alignement moyen : ${moyenne} %. ${lines[0]}`;
-      }
-      this.phaseLength = state.voix.active ? 0 : 15000;
-      this.waitingVoice = state.voix.active;
-      if (state.voix.active) {
-        this.speakSeq(["Sors doucement de la posture.", ...lines, "Prends un moment pour ressentir."]).then(() => {
-          if (this.phaseRun === run && this.waitingVoice) { this.waitingVoice = false; this.phaseLength = this.elapsed + 6000; }
-        });
-      }
+      const second = cote === "gauche", plan = planDe(posture);
+      const lines = (posture.sortie?.length ? posture.sortie : ["Reviens à ta position de départ."]).map((t) => (second ? sansChangement(enMiroir(t)) : t)).filter(Boolean);
+      let debut = "Sors doucement de la posture.", affiche = debut;
+      if (this.camera && this.notes.length > 20) affiche = `Alignement moyen : ${Math.round(this.notes.reduce((a, b) => a + b, 0) / this.notes.length)} %.`;
+      if (posture.yeux) debut = affiche = "C'est bien.";
+      this.geste = new Geste(1);
+      this.derouler([[debut, null, affiche], ...lines.map((t, i) => [t, plan.sortie[i] ?? 0]), ["Prends un moment pour ressentir.", 0]], 6000);
       this.setTimeDisplay("Ressens");
     }
     if (phase === "fin") {
@@ -427,12 +429,51 @@ class Session {
       r.breath.textContent = "";
       r.ring.style.strokeDashoffset = 0;
       chime(392, 2.4);
-      this.speakSeq(["La séance est terminée. Garde ce calme avec toi. Namasté."]);
+      speak(["La séance est terminée. Garde ce calme avec toi. Namasté."]);
     }
   }
 
-  speakSeq(lines) {
-    return speak(lines);
+  // Texte du côté en cours : droite et gauche s'échangent au deuxième côté
+  texte(t) { return enMiroirSi(this.step.cote === "gauche", t); }
+
+  // Installation et sortie : phrases lues l'une après l'autre ; à chacune, le texte s'affiche et le coach fait le geste décrit.
+  // phrases : [texte, avancée du geste à la fin (ou null), texte affiché] ; suite : silence après la dernière (ms)
+  derouler(phrases, suite) {
+    const d = (this.deroule = { phrases, suite, i: -1, suivante: Infinity });
+    this.phaseLength = 0;
+    this.waitingVoice = state.voix.active;
+    this.refs.cue.textContent = phrases[0][2] || phrases[0][0];
+    if (!state.voix.active) return this.lireEnSilence();
+    speak(phrases.map((p) => p[0]), { surPhrase: (i) => { if (this.deroule === d && this.waitingVoice) this.direPhrase(i); } }).then(() => {
+      if (this.deroule !== d || !this.waitingVoice) return;
+      if (d.i < phrases.length - 1 && this.elapsed < 1500) return this.lireEnSilence(); // voix refusée par l'appareil
+      this.waitingVoice = false;
+      this.finirDeroule();
+    });
+  }
+  direPhrase(i) {
+    const d = this.deroule, [texte, vers, affiche] = d.phrases[i];
+    d.i = i;
+    this.refs.cue.textContent = affiche || texte;
+    if (/^ferme les yeux/i.test(texte)) this.paupieres = true;
+    if (/(r?ouvre|grand) (grand )?(doucement )?les yeux/i.test(texte)) this.paupieres = false;
+    if (vers !== null && vers !== undefined) this.geste.aller(vers, this.elapsed, dureeParole(texte) * speed());
+    return texte;
+  }
+  finirDeroule() {
+    const d = this.deroule;
+    const but = d.phrases.map((p) => p[1]).filter((v) => v != null).pop();
+    if (but !== undefined) this.geste.aller(but, this.elapsed); // rien n'a été oublié, même si une phrase a sauté
+    this.phaseLength = Math.max(this.elapsed + d.suite, this.geste.fin + 1200);
+  }
+  // Sans la voix : les mêmes phrases défilent à l'écran, le temps de les lire, et le coach les suit de la même façon
+  lireEnSilence() { this.waitingVoice = false; this.deroule.suivante = this.elapsed; }
+  suivreDeroule() {
+    const d = this.deroule;
+    if (!d || this.elapsed < d.suivante) return;
+    if (d.i >= d.phrases.length - 1) { d.suivante = Infinity; return this.finirDeroule(); }
+    const texte = this.direPhrase(d.i + 1);
+    d.suivante = this.elapsed + Math.max(2500, dureeParole(texte) * 1.25);
   }
 
   advance() {
@@ -467,11 +508,24 @@ class Session {
     const dt = now - this.last;
     this.last = now;
     if (!this.paused && this.phase !== "fin") {
-      this.elapsed += dt * speed();
+      this.elapsed += Math.min(dt, 250) * speed() * this.allure(dt);
       this.update();
     }
     this.raf = requestAnimationFrame(this.loop);
   };
+
+  // Quand la voix décrit un geste, le geste prend le temps de la phrase : il ralentit, il ne la devance jamais
+  allure(dt) {
+    let but = 1;
+    if (this.phase === "tenue") {
+      const parole = isSpeaking() ? resteParole() : 0;
+      if (this.etire && parole) but = Math.min(1, Math.max(120, this.finRepere - this.elapsed) / speed() / (parole + 350));
+      else if (parole && this.phaseLength - this.elapsed < 400) but = Math.max(0.02, (this.phaseLength - this.elapsed) / 8000); // on finit la phrase avant de sortir
+      if (!parole) this.etire = false;
+    }
+    this.tempo += (but - this.tempo) * Math.min(1, dt / 220);
+    return this.tempo;
+  }
 
   update() {
     this.updateTimer();
@@ -519,12 +573,10 @@ class Session {
     this.elapsed = ratio * this.phaseLength;
     stopSpeaking();
     for (const [rr, k] of [[0.22, "o1"], [0.4, "visu"], [0.65, "o2"], [0.82, "o3"]]) if (ratio >= rr) this.spoken.add(k);
-    const cycle = this.breathIn + this.breathOut;
-    const c = Math.floor(this.elapsed / cycle);
-    const inhale = this.elapsed % cycle < this.breathIn;
-    for (let i = 0; i < c; i++) { this.spoken.add(`b${i}i`); this.spoken.add(`b${i}e`); }
-    this.spoken.add(`b${c}i`);
-    if (!inhale) this.spoken.add(`b${c}e`);
+    (this.step.posture.reperesVoix || []).forEach(([rr], i) => { if (ratio >= rr) this.spoken.add("v" + i); });
+    this.attente = null;
+    this.etire = false;
+    this.repere = this.repereA(this.elapsed).n;
     if (this.phaseLength - this.elapsed < 15000) this.spoken.add("end");
     this.update();
   }
@@ -556,15 +608,15 @@ class Session {
       const cycle = this.breathIn + this.breathOut;
       const t = this.elapsed % cycle;
       const inhale = t < this.breathIn;
-      r.breath.textContent = inhale ? "Inspire" : "Expire";
-      r.orb.style.transitionDuration = (inhale ? this.breathIn : this.breathOut) + "ms";
-      r.orb.style.transform = `scale(${inhale ? 1 : 0.72})`;
+      const rep = this.repereA(this.elapsed);
+      r.breath.textContent = rep.mot;
       this.breathPhase = inhale ? t / this.breathIn : 1 - (t - this.breathIn) / this.breathOut;
       this.breathEased = (1 - Math.cos(Math.PI * this.breathPhase)) / 2;
       this.inhaling = inhale;
-      r.visual.style.transitionDuration = r.orb.style.transitionDuration;
+      r.orb.style.transitionDuration = r.visual.style.transitionDuration = "0ms"; // suivis image par image, au même tempo que le coach
+      r.orb.style.transform = `scale(${(0.72 + 0.28 * this.breathEased).toFixed(4)})`;
       const amp = this.character ? 0.012 : 0.035;
-      r.visual.style.transform = `scale(${inhale ? 1 + amp : 1 - amp})`;
+      r.visual.style.transform = `scale(${(1 + amp * (2 * this.breathEased - 1)).toFixed(4)})`;
       if (posture.mode === "flux") {
         const per = posture.cycle ? posture.cycle * 1000 : cycle;
         const tot = posture.cycle ? posture.repetitions || 5 : posture.respirations || 5;
@@ -575,24 +627,21 @@ class Session {
         r.time.classList.remove("word");
         r.time.textContent = fmt(Math.ceil(left / 1000));
       }
-      // Guidage du souffle à voix haute sur les trois premiers cycles
-      const c = Math.floor(this.elapsed / cycle);
-      const key = `b${c}${inhale ? "i" : "e"}`;
-      const rythme = posture.souffle === "alterne"; // mouvement guidé à chaque respiration
-      if ((rythme ? c < (posture.respirations || 5) : c > 0 && c < 4) && !this.spoken.has(key)) {
-        this.spoken.add(key);
-        // Pilates : consigne complète sur les deux premières respirations, puis rappel court
-        const sc = posture.souffleCues;
-        if (sc) speak(c < 2 ? (inhale ? sc.inspire : sc.expire) : inhale ? "Inspire." : "Expire.");
-        else speak(inhale ? "Inspire…" : "Expire, longuement…");
+      // Guidage du geste : dit à l'instant où le souffle (ou le regard) change, jamais après coup
+      if (rep.n !== this.repere) {
+        this.repere = rep.n;
+        this.finRepere = rep.fin;
+        this.annoncer(rep);
       }
+      (posture.reperesVoix || []).forEach(([rr, t], i) => { if (ratio >= rr && !this.spoken.has("v" + i)) { this.spoken.add("v" + i); stopSpeaking(); this.attente = null; this.dire(t); } });
       // Repères d'optimisation, visualisation, annonce de fin
-      const opt = posture.optimisation || [];
+      const opt = posture.optimisation || [], yeux = posture.yeux;
       this.cueAt(0.22, "o1", opt[1] || opt[0]);
-      this.cueAt(0.4, "visu", posture.visualisation, true);
-      this.cueAt(0.65, "o2", opt[2] || "Si les sensations s'intensifient, réfugie-toi dans ton souffle.");
-      this.cueAt(0.82, "o3", opt[3] || "Relâche encore un peu les épaules et la mâchoire.");
+      this.cueAt(0.4, "visu", posture.visualisation);
+      this.cueAt(0.65, "o2", opt[2] || (yeux ? "" : "Si les sensations s'intensifient, réfugie-toi dans ton souffle."));
+      this.cueAt(0.82, "o3", opt[3] || (yeux ? "" : "Relâche encore un peu les épaules et la mâchoire."));
       if (total > 40000 && left < 15000) this.cueOnce("end", "Encore quelques respirations. Prépare-toi à sortir doucement.");
+      this.direAttente(left);
       if (left <= 0) this.advance();
     } else {
       // Installation / sortie : avancer quand la voix a terminé (ou après le délai sans voix)
@@ -602,26 +651,75 @@ class Session {
       r.visual.style.transitionDuration = "1500ms";
       r.visual.style.transform = "scale(1)";
       r.breath.textContent = "";
-      if (this.phase === "installation" && !state.voix.active && this.cueQueue?.length) {
-        const per = Math.min(this.phaseLength, 30000) / (this.cueQueue.length + 1);
-        const i = Math.floor(this.elapsed / per) - 1;
-        if (i >= 0 && this.cueQueue[i]) r.cue.textContent = this.cueQueue[i];
-      }
+      // La voix devrait avoir commencé : si l'appareil reste muet, les consignes défilent à l'écran
+      if (this.waitingVoice && this.deroule?.i === -1 && this.elapsed > 6000) { stopSpeaking(); this.lireEnSilence(); }
+      this.suivreDeroule();
       // Garde-fou : certains navigateurs ne signalent jamais la fin de la voix
-      if (this.waitingVoice && this.elapsed > 150000) this.waitingVoice = false, this.phaseLength = this.elapsed;
+      if (this.waitingVoice && this.elapsed > 150000) { this.waitingVoice = false; this.finirDeroule(); }
       if (!this.waitingVoice && this.phaseLength && this.elapsed >= this.phaseLength) this.advance();
     }
   }
 
-  cueAt(ratio, key, text, poetic = false) {
+  cueAt(ratio, key, text) {
     if (!text || this.spoken.has(key)) return;
-    if (this.elapsed / this.phaseLength >= ratio) this.cueOnce(key, text, poetic);
+    if (this.elapsed / this.phaseLength >= ratio) this.cueOnce(key, text);
   }
+  // Un conseil attend que la voix soit libre ; un plus récent remplace celui qui n'a pas pu être dit
   cueOnce(key, text) {
     if (this.spoken.has(key)) return;
     this.spoken.add(key);
-    this.refs.cue.textContent = text;
-    speak(text);
+    if (this.attente?.visu && key !== "end") return;
+    this.attente = { texte: this.texte(text), visu: key === "visu" };
+  }
+  direAttente(left) {
+    const a = this.attente;
+    if (!a || isSpeaking()) return;
+    const { posture } = this.step, duree = dureeParole(a.texte) * speed();
+    // Pas pendant les consignes du geste, ni juste avant un repère attendu
+    const guide = posture.souffle === "alterne" ? { tours: 2 } : posture.guide;
+    if (state.voix.active && guide && this.repereA(this.elapsed).tour < guide.tours) return;
+    if (posture.souffle === "alterne" && state.voix.active) return; // dit avec le prochain « Expire »
+    const r = this.elapsed / this.phaseLength, proche = (posture.reperesVoix || []).some(([rr]) => rr > r && (rr - r) * this.phaseLength < duree * 1.5 + 800);
+    if (proche) return;
+    this.attente = null;
+    if (left > duree * 0.8) this.dire(a.texte);
+  }
+  dire(texte, etire = false) {
+    texte = this.texte(texte);
+    this.refs.cue.textContent = texte;
+    this.etire = etire && state.voix.active;
+    speak(texte);
+  }
+
+  // Repère du geste en cours : souffle (par défaut) ou regard (yoga des yeux)
+  repereA(t) {
+    const { guide, cycle } = this.step.posture, per = guide && cycle ? cycle * 1000 : this.breathIn + this.breathOut;
+    const marques = guide ? guide.reperes : [[0, "", "Inspire"], [this.breathIn / per, "", "Expire"]];
+    t = Math.min(t, (this.phaseLength || Infinity) - 1);
+    const tour = Math.floor(t / per), u = (t - tour * per) / per;
+    let i = marques.length - 1;
+    while (i > 0 && u < marques[i][0]) i--;
+    const avant = u < marques[0][0]; // pas encore de repère dans ce tour
+    const fin = tour * per + (avant ? marques[0][0] : marques[i + 1]?.[0] ?? 1 + marques[0][0]) * per;
+    return { n: avant ? tour * marques.length - 1 : tour * marques.length + i, i, tour, fin, phrase: this.texte(marques[i][1]), mot: this.texte(avant ? marques[marques.length - 1][2] : marques[i][2]) };
+  }
+  annoncer({ n, i, tour, fin, phrase, mot }) {
+    if (n < 0 || !state.voix.active || (this.phaseLength - this.elapsed < 1500)) return;
+    const { posture } = this.step, { guide } = posture, cues = posture.souffleCues;
+    if (guide) {
+      if (tour < guide.tours) { if (!isSpeaking() || this.etire) this.dire(phrase, true); }
+      else if (guide.toujours && !isSpeaking()) speak(mot + ".");
+      return;
+    }
+    if (posture.souffle === "alterne") { // le mouvement suit chaque souffle
+      if (isSpeaking()) return;
+      if (tour < 2 && cues) return this.dire(i ? cues.expire : cues.inspire, true);
+      const a = i && this.attente;
+      if (a) { this.attente = null; this.refs.cue.textContent = a.texte; }
+      speak(a ? ["Expire.", a.texte] : mot + ".");
+      return;
+    }
+    if (tour > 0 && tour < 4 && !isSpeaking()) speak(i ? "Expire, longuement." : "Inspire.");
   }
 
   setTimeDisplay(t) { this.refs.time.textContent = t; this.refs.time.classList.add("word"); }
@@ -653,3 +751,6 @@ function chime(freq = 528, len = 1.8) {
     });
   } catch {}
 }
+
+// Pour les outils de contrôle
+export const seanceEnCours = () => current;

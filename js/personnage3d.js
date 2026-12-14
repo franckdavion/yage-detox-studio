@@ -5,6 +5,7 @@ import { chargerCoach, creerVue, articulations } from "./coach3d.js";
 import { mesurer } from "./posture.js";
 import { musclesDe } from "./data/muscles.js";
 import { pose3d, copie, murDe, passage, trajet } from "./poses3d.js";
+import { planDe } from "./gestes.js";
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const doux = (t) => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
@@ -38,6 +39,15 @@ export function creerPersonnage3d(el, posture, profils, { decor = "", interactif
   const [depart, fin, expire] = profils.map((p) => pose3d(p, p.nom));
   if (expire) expire.reglage[2] = fin.reglage[2] = Math.max(fin.reglage[2], expire.reglage[2]); // la caméra ne suit pas le souffle
   const viaEntree = passage(depart, fin, noms[0], noms[1]), viaSouffle = expire ? passage(expire, fin, noms[2], noms[1]) : null;
+  const plan = planDe(posture), parExpire = expire && plan.par === "expire", viaDirect = expire ? passage(depart, expire, noms[0], noms[2]) : null;
+  const finale = expire ? plan.finale : 1;
+  // Entrée : g = 0 au départ, 1 dans la posture, 2 dans le second temps d'un mouvement rythmé
+  const entrer = (g) => g <= 0 ? { a: depart }
+    : parExpire ? (g >= 1 ? { a: expire } : trajet(depart, expire, viaDirect, g))
+    : g === 1 ? { a: fin } : g < 1 ? trajet(depart, fin, viaEntree, g)
+    : g >= 2 ? { a: expire } : trajet(expire, fin, viaSouffle, 2 - g);
+  // Sortie : g va de 1 à 0 ; un mouvement rythmé se termine toujours sur une expiration
+  const sortir = (g) => !expire || parExpire ? entrer(g) : plan.direct ? (g <= 0 ? { a: depart } : g >= 1 ? { a: expire } : trajet(depart, expire, viaDirect, g)) : entrer(g * 2);
   // Pendant la tenue, le corps s'abandonne peu à peu
   const profonde = copie(fin);
   const avance = fin.H[0] >= fin.P[0] ? 1 : -1;
@@ -64,25 +74,36 @@ export function creerPersonnage3d(el, posture, profils, { decor = "", interactif
   const texte = (t) => { if (label.textContent !== t) label.textContent = t; };
 
   // Traduit l'instant de la séance en pose, regard, souffle et expression
-  function calculer({ phase, t = 0, length = 0, breath = null, inhale = null, parle = false }) {
+  function calculer({ phase, t = 0, length = 0, breath = null, inhale = null, parle = false, geste = null, premier = false, paupieres = false }) {
     let pose, souffle = 0.5, regard = 0, clos = 0, force = 0, mot; // force : intensité de la couleur des muscles
     if (phase === "installation") {
       const T0 = 1400, T1 = 4600;
-      if (t < T0) { pose = { a: depart }; souffle = souffleLibre(t); regard = doux(t / 500) * (1 - doux((t - 900) / 500)); mot = "Je m'installe"; }
-      else if (t < T0 + T1) { pose = trajet(depart, fin, viaEntree, ease((t - T0) / T1)); force = doux((t - T0 - T1 * 0.35) / (T1 * 0.65)); mot = "J'entre doucement"; }
-      else { pose = { a: fin }; souffle = souffleLibre(t); regard = doux((t - T0 - T1) / 900) * 0.8; force = 1; mot = "Je trouve mon confort"; }
+      const g = geste ?? finale * ease(Math.max(0, Math.min(1, (t - T0) / (T1 * finale)))); // le lecteur donne l'avancée, calée sur la voix
+      pose = entrer(g);
+      const part = doux(g * 8), arrive = doux((g - finale + 0.06) / 0.06);
+      souffle = 0.5 + (souffleLibre(t) - 0.5) * Math.max(1 - part, arrive);
+      regard = doux(t / 500) * 0.8 * Math.max(1 - part, arrive); // il te regarde en parlant, puis suit son geste
+      force = doux((g - 0.35) / 0.65);
+      mot = g <= 0 ? "Je m'installe" : g < finale ? "J'entre doucement" : "Je trouve mon confort";
     } else if (phase === "tenue") {
       souffle = breath ?? souffleLibre(t);
-      pose = expire ? trajet(expire, fin, viaSouffle, souffle) : { a: fin, b: profonde, t: length ? ease(Math.min(1, t / length)) : 0 };
-      force = 0.82 + 0.18 * (1 - souffle); // un peu plus vive à l'expiration, quand l'étirement ou l'effort s'approfondit
+      pose = !expire ? { a: fin, b: profonde, t: length ? ease(Math.min(1, t / length)) * (1 - doux((t - length + 3000) / 3000)) : 0 }
+        : premier && finale === 1 && !parExpire ? { a: fin } // première inspiration : il est déjà en place
+        : trajet(expire, fin, viaSouffle, souffle);
+      force = 0.82 + 0.18 * (parExpire ? souffle : 1 - souffle); // un peu plus vive à l'expiration, quand l'étirement ou l'effort s'approfondit
       clos = expire ? 0 : 1; // tenue longue : yeux clos ; mouvement rythmé : regard présent
       mot = (inhale ?? souffle > 0.5) ? "J'inspire…" : "J'expire…";
     } else if (phase === "sortie") {
       const T1 = 4200;
-      if (t < T1) { pose = trajet(fin, depart, viaEntree, ease(t / T1)); force = 1 - doux(t / (T1 * 0.7)); mot = "Je sors en douceur"; }
-      else { pose = { a: depart }; souffle = souffleLibre(t); regard = doux((t - T1) / 900); mot = "Je ressens"; }
+      const g = geste ?? 1 - ease(Math.min(1, t / T1));
+      pose = sortir(g);
+      const arrive = 1 - doux(g * 8);
+      souffle = 0.5 + (souffleLibre(t) - 0.5) * arrive;
+      regard = arrive;
+      force = doux((g - 0.3) / 0.7);
+      mot = g > 0 ? "Je sors en douceur" : "Je ressens";
     } else { pose = { a: depart }; souffle = souffleLibre(t); regard = 0.9; mot = "Namasté"; }
-    return { pose, souffle, regard, clos, force, mot, t, parle };
+    return { pose, souffle, regard, clos: paupieres ? 1 : clos, force, mot, t, parle };
   }
 
   function dessiner() {
@@ -99,7 +120,7 @@ export function creerPersonnage3d(el, posture, profils, { decor = "", interactif
 
   const render = (st) => {
     // Vignette d'un mouvement rythmé : on montre le geste lui-même, pas l'entre-deux
-    dernier = calculer(fixe && expire ? { ...st, breath: noms[2] === noms[0] ? 1 : 0 } : st);
+    dernier = calculer(fixe && expire ? { ...st, breath: noms[2] === noms[0] || parExpire ? 1 : 0 } : st);
     texte(dernier.mot);
     if (fixe) surveiller(); else dessiner();
   };

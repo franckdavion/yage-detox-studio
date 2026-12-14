@@ -47,8 +47,8 @@ export function motion(motif, t, cycleMs, length) {
   const u = (t % cycleMs) / cycleMs;
   const s = { gx: 0, gy: 0, conv: 0, open: [1, 1], head: [0, 0], hands: null, target: null, label: "" };
   switch (motif) {
-    case "vertical": s.gy = -Math.cos(TAU * u); s.label = s.gy < 0 ? "En haut…" : "En bas…"; break;
-    case "horizontal": s.gx = -Math.cos(TAU * u); s.label = s.gx > 0 ? "À droite…" : "À gauche…"; break;
+    case "vertical": s.gy = -Math.cos(TAU * u); s.label = u < 0.5 ? "Vers le bas…" : "Vers le haut…"; break;
+    case "horizontal": s.gx = -Math.cos(TAU * u); s.label = u < 0.5 ? "À droite…" : "À gauche…"; break;
     case "diagonale": { const v = -Math.cos(TAU * u); s.gx = v * 0.85; s.gy = -v; s.label = "En diagonale"; break; }
     case "cercle": s.gx = Math.cos(TAU * u); s.gy = Math.sin(TAU * u); s.label = "Un grand cercle"; break;
     case "infini": s.gx = Math.sin(TAU * u); s.gy = Math.sin(TAU * u) * Math.cos(TAU * u) * 1.4; s.label = "Le signe infini"; break;

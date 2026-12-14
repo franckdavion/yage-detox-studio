@@ -1,6 +1,7 @@
 // Animations des postures : une silhouette articulée passe de la position de départ
 // à la posture finale, puis « respire » dans la tenue. Boucle douce, vue de profil.
 // Aucune dépendance : SVG + requestAnimationFrame.
+import { planDe } from "./gestes.js";
 import { coachPossible } from "./coach3d.js";
 import { creerPersonnage3d } from "./personnage3d.js";
 import { zenIllustration } from "./ui.js";
@@ -260,7 +261,17 @@ export function createCharacter(el, posture, options = {}) {
   return { render: (st) => { etat = st; actuel.render(st); }, get el() { return actuel.el; } };
 }
 
-function creerDessin(el, posture, { background = true, aspect = 1.5 } = {}) {
+// Le dessin de secours ne connaît que le temps : l'avancée du geste y est convertie
+const versTemps = (st) => {
+  if (st.geste == null) return st;
+  const g = Math.max(0, Math.min(1, st.geste)), u = g < 0.5 ? Math.cbrt(g / 4) : 1 - Math.cbrt(2 * (1 - g)) / 2;
+  return { ...st, t: st.phase === "sortie" ? (1 - u) * 4200 : 1400 + u * 4600 };
+};
+function creerDessin(el, posture, options) {
+  const d = dessin(el, posture, options);
+  return { ...d, render: (st) => d.render(versTemps(st)) };
+}
+function dessin(el, posture, { background = true, aspect = 1.5 } = {}) {
   // Yoga des yeux : visage de face dont le regard suit l'exercice
   if (posture.yeux) return createEyeGuide(el, posture, { background });
   const [start, end, exhalePose] = posesFor(posture);
@@ -393,20 +404,29 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export function mountPoseAnimation(el, posture, { mode = "boucle", breath = null, interactif = false } = {}) {
   const ch = createCharacter(el, posture, { interactif });
   if (reduced()) { ch.render({ phase: "tenue", t: 0, breath: 0.5 }); return () => {}; }
-  const D = { installation: 7500, tenue: 7000, sortie: 5200 };
+  const rythme = !posture.yeux && !!posesFor(posture)[2], souffle = 4600, plan = planDe(posture);
+  const D = { installation: 2900 + 4600 * (rythme ? plan.finale : 1), tenue: rythme ? souffle * 2 : 7000, sortie: 5200 };
   const order = ["installation", "tenue", "sortie"];
   const total = D.installation + D.tenue + D.sortie;
   let raf, t0 = performance.now(), vu = 0;
+  const api = () => { cancelAnimationFrame(raf); io?.disconnect(); };
   const frame = (now) => {
     raf = requestAnimationFrame(frame);
     if (now - vu < 30) return; // gestes lents : 30 images par seconde suffisent et ménagent la batterie
     vu = now;
     const t = now - t0;
+    const suivi = api.suivi?.(now); // la fiche lit les consignes à voix haute : le coach suit la voix
+    if (suivi) { ch.render(suivi); t0 = now; return; }
     if (mode === "tenue") ch.render({ phase: "tenue", t, length: 0, breath: breath ? breath() : null });
     else {
       let r = t % total, ph = order[0];
       for (const o of order) { if (r < D[o]) { ph = o; break; } r -= D[o]; }
-      ch.render({ phase: ph, t: r, length: ph === "tenue" ? 0 : D[ph] });
+      const etat = { phase: ph, t: r, length: ph === "tenue" ? 0 : D[ph] };
+      if (ph === "tenue" && rythme) { // le mouvement part de la pose d'expiration et y revient
+        const u = (r % souffle) / souffle;
+        Object.assign(etat, { breath: 0.5 - 0.5 * Math.cos(u * Math.PI * 2), inhale: u < 0.5, premier: r < souffle / 2 });
+      }
+      ch.render(etat);
     }
   };
   raf = requestAnimationFrame(frame);
@@ -415,5 +435,5 @@ export function mountPoseAnimation(el, posture, { mode = "boucle", breath = null
     if (e.isIntersecting) raf = requestAnimationFrame(frame);
   }) : null;
   io?.observe(el);
-  return () => { cancelAnimationFrame(raf); io?.disconnect(); };
+  return api;
 }

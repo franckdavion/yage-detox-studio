@@ -545,3 +545,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .player:not(.avec-camera) .player-main { gap: 5px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
   .player:not(.avec-camera) .cue-text { min-height: 2.7em; }
 }
+
+/* Étape que la voix est en train de lire */
+.steps li { transition: opacity .4s ease; }
+.steps:has(li.lue) li:not(.lue) { opacity: .45; }
