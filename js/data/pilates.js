@@ -172,7 +172,7 @@ export const POSTURES_PILATES = [
       visualisation: "Tes jambes pédalent lentement sur un vélo invisible.",
       relachement: ["Ramène les deux genoux à la poitrine et pose la tête."],
     },
-    personnage: { depart: "dosGenouxPlies", preparation: "pilTable", mouvement: "pilJambeIsolee" },
+    personnage: { depart: "dosGenouxPlies", preparation: "pilJambeIsolee", mouvement: "pilJambeIsoleeG" },
     adaptations: { nuque: "Laisse la tête au sol.", dos: "Allonge la jambe plus haut, vers le plafond." },
   }),
   definePilates({
@@ -265,7 +265,7 @@ export const POSTURES_PILATES = [
       visualisation: "Tes jambes sont les lames de grands ciseaux qui coupent l'air.",
       relachement: ["Plie les genoux vers la poitrine et repose la tête."],
     },
-    personnage: { depart: "dosGenouxPlies", preparation: "pilJambesCiel", mouvement: "pilCiseaux" },
+    personnage: { depart: "dosGenouxPlies", preparation: "pilCiseaux", mouvement: "pilCiseauxG" },
     adaptations: { dos: "Garde les genoux légèrement pliés.", nuque: "Laisse la tête au sol." },
   }),
   definePilates({

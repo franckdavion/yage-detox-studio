@@ -32,7 +32,7 @@ const PAR_POSTURE = {
   "pil-torsion-colonne": m("dos ischios", "flancs"), "pil-nage-prep": m("", "lombaires fessiers dos epaules"), "pil-cote-rotation": m("", "fessiers:r flancs"),
   "pil-abdos-prep": m("", "abdos"), "pil-roll-up": m("ischios lombaires", "abdos"), "pil-etirement-jambe": m("", "abdos psoas quadriceps"),
   "pil-roulement-obliques": m("", "flancs abdos"), "pil-brasse-prep": m("", "dos lombaires"), "pil-flexion-laterale": m("flancs:r", "flancs:l epaules:l"),
-  "pil-ballon": m("lombaires dos", "abdos"), "pil-ciseaux": m("ischios:r", "abdos psoas"), "pil-cygne-prep": m("abdos poitrine", "dos lombaires"),
+  "pil-ballon": m("lombaires dos", "abdos"), "pil-ciseaux": m("ischios", "abdos psoas"), "pil-cygne-prep": m("abdos poitrine", "dos lombaires"),
   "pil-cercles-hanches": m("", "abdos psoas quadriceps"), "pil-pompes-prep": m("", "poitrine triceps abdos"), "pil-chat": m("dos lombaires", "abdos"), "pil-sirene": m("flancs:r dos:r"),
   // Chaise
   "chaise-assise": ASSISE, "chaise-ouverture-bras": m("poitrine", "epaules"), "chaise-trapezes": m("trapezes dos avantbras"), "chaise-etirement-haut": m("flancs dos", "epaules"),

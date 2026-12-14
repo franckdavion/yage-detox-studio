@@ -213,7 +213,34 @@ class Coach {
     // Mains jointes devant le cœur : paume contre paume, doigts vers le haut
     const ecartMains = Math.hypot(...j.W1.map((v, i) => v - j.W2[i]));
     const priere = j.W1[1] > 25 ? Math.max(0, Math.min(1, (12 - ecartMains) / 6)) * (Math.abs(j.W1[0] - j.W2[0]) < 2 ? 1 : 0) : 0;
-    for (const n of [1, 2]) { this.jambe(n, V(j["K" + n]), V(j["F" + n]), fb, pointe, u); this.bras(n, V(j["E" + n]), V(j["W" + n]), u, ft, priere, souffle); }
+    for (const n of [1, 2]) this.jambe(n, V(j["K" + n]), V(j["F" + n]), fb, pointe, u, j.allonge?.[0] ? 1 : 0);
+    for (const n of [1, 2]) {
+      const prise = j.tient?.[n - 1] && this.prise(n, j.tient[n - 1], hd, ff);
+      this.bras(n, V(j["E" + n]), prise ? prise.poignet : V(j["W" + n]), u, ft, priere, souffle, prise);
+    }
+  }
+
+  // Main qui tient une partie du corps : « nuque » (doigts croisés derrière la tête), « tempe » (tête posée dans la main),
+  // ou [jambe, hauteur, « devant » | « cote »] : sur le tibia, ou sur le côté du mollet
+  prise(n, quoi, hd, ff) {
+    const cote = n === 1 ? 1 : -1, pt = (o) => new T.Vector3(...o);
+    if (typeof quoi === "string") {
+      const tete = this.ou("head"), dehors = new T.Vector3().crossVectors(ff, hd).normalize().multiplyScalar(cote);
+      const en = (a, b, c) => pt([0, 0, 0]).addScaledVector(hd, a).addScaledVector(ff, b).addScaledVector(dehors, c);
+      return quoi === "nuque"
+        ? { os: "head", poignet: tete.add(en(n === 1 ? 0.035 : 0.055, -0.085, 0.085)), doigts: en(0.25, -0.12, -1).normalize(), paume: en(0, 1, -0.35).normalize(), souple: 0.12 }
+        : { os: "head", poignet: tete.add(en(-0.01, -0.02, 0.1)), doigts: en(0.9, -0.9, 0.05).normalize(), paume: en(0, 0.1, -1).normalize(), souple: 0.15 };
+    }
+    const [jambe, h, ou] = quoi, c = OS.c[jambe], os = "calf_" + c, genou = this.ou(os), axe = this.ou("foot_" + c).sub(genou);
+    const q = this.os[os].getWorldQuaternion(new T.Quaternion()).multiply(this.repos[os].q.clone().invert());
+    const devant = new T.Vector3(0, 0, 1).applyQuaternion(q), d = axe.clone().normalize();
+    devant.addScaledVector(d, -devant.dot(d)).normalize();
+    const dehors = new T.Vector3().crossVectors(devant, d).normalize();
+    if (dehors.z * cote < 0) dehors.negate(); // côté de la main qui tient
+    const p = genou.addScaledVector(axe, h);
+    return ou === "cote"
+      ? { os, poignet: p.addScaledVector(dehors, 0.065).addScaledVector(devant, 0.05), doigts: devant.clone().multiplyScalar(-1).addScaledVector(d, 0.25).normalize(), paume: dehors.clone().negate(), souple: 0.45 }
+      : { os, poignet: p.addScaledVector(devant, 0.068).addScaledVector(dehors, 0.05), doigts: dehors.clone().multiplyScalar(-0.8).addScaledVector(d, 0.6).normalize(), paume: devant.clone().negate(), souple: 0.5 };
   }
 
   // Pose clé : rotation de chaque os et position des appuis, calculées une seule fois
@@ -233,8 +260,12 @@ class Coach {
       }
       // Rien ne touche le tapis ? On descend jusqu'au contact de la peau
       if (vide > 0.004) { const P = this.ou("pelvis"), o = this.os.pelvis; P.y -= vide; o.position.copy(o.parent.worldToLocal(P)); o.updateMatrixWorld(true); }
-      k = { q: Object.fromEntries(Object.entries(this.os).map(([n, o]) => [n, o.quaternion.clone()])), p: this.ou("pelvis"), bout: {}, sens: {} };
+      k = { q: Object.fromEntries(Object.entries(this.os).map(([n, o]) => [n, o.quaternion.clone()])), p: this.ou("pelvis"), bout: {}, sens: {}, tenu: {} };
       for (const n of BOUTS) { k.bout[n] = this.ou(n); k.sens[n] = this.os[n].getWorldQuaternion(new T.Quaternion()); }
+      ["r", "l"].forEach((c, i) => { // main qui tient : sa place par rapport à la jambe ou à la tête
+        const quoi = pose.tient?.[i], os = quoi && (typeof quoi === "string" ? "head" : "calf_" + OS.c[quoi[0]]);
+        if (os) k.tenu[c] = { os, p: this.os[os].worldToLocal(this.ou("hand_" + c)), q: this.os[os].getWorldQuaternion(new T.Quaternion()).invert().multiply(k.sens["hand_" + c]) };
+      });
       this.cles.set(pose, k);
     }
     return k;
@@ -283,9 +314,9 @@ class Coach {
     }
     if (manque > 0) { P.y += manque; monter(P); }
 
+    for (const c of ["r", "l"]) this.membre(["thigh_", "calf_", "foot_"], c, ka, kb, t, this.long.cuisse, this.long.tibia, 0.05, 0.05);
     for (const c of ["r", "l"]) {
       this.membre(["upperarm_", "lowerarm_", "hand_"], c, ka, kb, t, this.long.bras, this.long.avant, 0.032, 0.04);
-      this.membre(["thigh_", "calf_", "foot_"], c, ka, kb, t, this.long.cuisse, this.long.tibia, 0.05, 0.05);
     }
 
     if (regard > 0.01 && cible) {
@@ -318,7 +349,8 @@ class Coach {
     const a = ka.bout[bout + c], b = kb.bout[bout + c];
     // Appui commun aux deux poses : le point reste au sol (léger pas s'il se déplace)
     const sol = (p) => 1 - Math.min(1, Math.max(0, (p.y - 0.11) / 0.04));
-    const ancre = sol(a) * sol(b) > 0.5 && a.distanceTo(b) < 0.47 ? 1 : 0; // constant pendant tout le geste
+    const ta = bout === "hand_" && ka.tenu[c], tb = ta && kb.tenu[c], tenue = ta && tb && ta.os === tb.os; // la main reste sur ce qu'elle tient
+    const ancre = !tenue && sol(a) * sol(b) > 0.5 && a.distanceTo(b) < 0.47 ? 1 : 0; // constant pendant tout le geste
     if (ancre > 0) for (const n of [haut + c, milieu + c]) { // membre en appui : il suit le sol plutôt que le buste
       const o = this.os[n], q = o.getWorldQuaternion(new T.Quaternion()).slerp(ka.sens[n].clone().slerp(kb.sens[n], t), ancre);
       o.quaternion.copy(o.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q));
@@ -335,13 +367,17 @@ class Coach {
       const plat = ka.sens[bout + c].clone().slerp(kb.sens[bout + c], t);
       main.slerp(plat, ancre * Math.max(0, Math.min(1, (2.4 - ka.sens[bout + c].angleTo(kb.sens[bout + c])) / 0.8)));
     }
+    if (tenue) {
+      cible.copy(this.os[ta.os].localToWorld(ta.p.clone().lerp(tb.p, t)));
+      main.copy(this.os[ta.os].getWorldQuaternion(new T.Quaternion()).multiply(ta.q.clone().slerp(tb.q, t)));
+    }
     cible.y = Math.max(cible.y, Math.min(miniBout, a.y, b.y));
     if (bout === "foot_") { // pied qui avance pointe en bas : il se lève assez pour que les orteils effleurent le tapis
       const pied = this.repos["ball_" + c].p.clone().sub(this.repos["foot_" + c].p).applyQuaternion(main.clone().multiply(this.repos["foot_" + c].q.clone().invert()));
       cible.y = Math.max(cible.y, Math.min(0.014, ka.bout["ball_" + c].y, kb.bout["ball_" + c].y) - pied.y);
     }
     const mini = Math.min(miniMilieu, ka.bout[milieu + c].y, kb.bout[milieu + c].y);
-    if (!ancre && cible.distanceToSquared(B) < 1e-8 && M.y >= mini) return;
+    if (!ancre && !tenue && cible.distanceToSquared(B) < 1e-8 && M.y >= mini) return;
     // Sens de pliage : celui du mouvement, ou le sens naturel du genou et du coude si le membre est tendu
     const h0 = this.repos[haut + c], axe0 = this.repos[bout + c].p.clone().sub(h0.p).normalize(), n0 = this.repos[milieu + c].p.clone().sub(h0.p);
     n0.addScaledVector(axe0, -n0.dot(axe0)).normalize();
@@ -364,7 +400,7 @@ class Coach {
 
   ou(nom) { return this.os[nom].getWorldPosition(new T.Vector3()); }
 
-  jambe(n, K, F, f0, pointe = 0, u = null) {
+  jambe(n, K, F, f0, pointe = 0, u = null, allonge = 0) {
     const c = OS.c[n], { cuisse, tibia } = this.long, r = (x) => this.repos[x + "_" + c].p;
     const Z = new T.Vector3(0, 0, 1), Y = new T.Vector3(0, 1, 0);
     const A = this.ou("thigh_" + c);
@@ -403,7 +439,7 @@ class Coach {
     const plat = gt.clone().setY(0);
     if (plat.lengthSq() < 0.02) plat.copy(f).setY(0);
     plat.normalize();
-    const libre = gt.clone().multiplyScalar(0.72).addScaledVector(dt, 0.6).normalize();
+    const libre = gt.clone().multiplyScalar(0.72 - 0.42 * allonge).addScaledVector(dt, 0.6 + 0.4 * allonge).normalize();
     for (let i = 0; i < 24 && cheville.y + libre.y * 0.17 < 0.012; i++) libre.addScaledVector(dt.y > -0.5 ? dt : plat, 0.14).setY(Math.max(libre.y, -cheville.y / 0.17)).normalize();
     const appui = sol * lisse(0.35, 0.6, -dt.y);
     const orteils = libre.lerp(plat, appui).normalize();
@@ -416,7 +452,7 @@ class Coach {
     this.orienter("foot_" + c, Z, Y, orteils, dessus);
   }
 
-  bras(n, E, W, u, f, priere = 0, souffle = 0.5) {
+  bras(n, E, W, u, f, priere = 0, souffle = 0.5, prise = null) {
     const c = OS.c[n], r = (x) => this.repos[x + "_" + c].p, cote = n === 1 ? 1 : -1;
     const droite = new T.Vector3().crossVectors(f, u).normalize();
     const dehors = droite.clone().multiplyScalar(cote);
@@ -430,7 +466,7 @@ class Coach {
 
     const A = this.ou("upperarm_" + c), { bras, avant } = this.long;
     // Main en appui sous l'épaule : le coude se plie toujours vers les pieds, jamais vers la tête
-    const versMain = W.clone().sub(A).normalize(), porte = W.y < 0.07 ? Math.max(0, Math.min(1, (-versMain.y - 0.6) / 0.25)) * (1 - Math.abs(u.y)) : 0;
+    const versMain = W.clone().sub(A).normalize(), porte = !prise && W.y < 0.07 ? Math.max(0, Math.min(1, (-versMain.y - 0.6) / 0.25)) * (1 - Math.abs(u.y)) : 0;
     const coude = E.clone();
     if (porte > 0) { const av = coude.clone().sub(A).dot(u) - versMain.dot(u) * coude.clone().sub(A).dot(versMain); coude.addScaledVector(u, -porte * Math.max(0, av + 0.06)); }
     const g = this.plier(A, W, coude, bras, avant);
@@ -445,10 +481,11 @@ class Coach {
     // Main : paume au sol quand elle porte, sinon tournée vers le corps
     const poignet = g.bout;
     const lisse = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const pose = 1 - lisse(0.05, 0.11, poignet.y);
+    const pose = prise ? 0 : 1 - lisse(0.05, 0.11, poignet.y);
     const plat = da.clone().multiplyScalar(1.5 - porte).addScaledVector(u, 0.7 + porte).setY(0).normalize(); // doigts vers l'avant
     const doigts = da.clone().lerp(plat, pose).normalize();
     const paume = dehors.clone().negate().addScaledVector(f, -0.15).lerp(Y.clone().negate(), pose);
+    if (prise) { doigts.copy(prise.doigts); paume.copy(prise.paume); }
     if (priere) doigts.lerp(u.clone().multiplyScalar(0.85).addScaledVector(f, 0.45), priere).normalize();
     const h0 = r("middle_01").clone().sub(r("hand"));
     const p0 = new T.Vector3().crossVectors(r("index_01").clone().sub(r("hand")), r("pinky_01").clone().sub(r("hand")));
@@ -462,7 +499,7 @@ class Coach {
     this.os["lowerarm_" + c].updateMatrixWorld(true);
     this.orienter("hand_" + c, h0, p0, doigts, paume);
     // Doigts souples en l'air, à plat au sol ou en prière
-    const axe = new T.Vector3().crossVectors(h0, p0).normalize(), souple = 0.3 * (1 - pose) * (1 - priere);
+    const axe = new T.Vector3().crossVectors(h0, p0).normalize(), souple = (prise ? prise.souple : 0.3) * (1 - pose) * (1 - priere);
     ["index", "middle", "ring", "pinky"].forEach((d, i) => [1, 2, 3].forEach((k) => {
       const o = this.os[`${d}_0${k}_${c}`];
       if (!o) return;

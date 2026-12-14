@@ -113,6 +113,12 @@ const COURBE = {
   pilRoulementArriere: -5, chaiseRelax: -4, pilAssisGenouxBras: -1.5, chaiseNuque: -1.5,
   dosCreux: 3, chaiseDosCreux: 2, cobra: 3.5, sphinx: 3, pilCygne: 3, coeurFondant: 2, chaiseCoeur: 2, pilBrasse: 2, pigeon: 1, pilNage: 1,
 };
+// Même pose, l'autre jambe
+for (const n of ["pilJambeIsolee", "pilCiseaux"]) {
+  const p = P[n];
+  P[n + "G"] = { ...p, K1: p.K2, F1: p.F2, K2: p.K1, F2: p.F1 };
+  COURBE[n + "G"] = COURBE[n];
+}
 for (const n in P) Object.defineProperties(P[n], { a: { value: [TOUR[n] || 0, COURBE[n] || 0] }, nom: { value: n } });
 export const POSES_PROFIL = P;
 

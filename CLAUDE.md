@@ -80,6 +80,8 @@ defineEtirement({
 - three.js r170 (licence MIT) est dans `js/vendor/` : pas de CDN, l'app fonctionne hors ligne.
 - Colonne : `COURBE` (js/animation.js) ou `courbe` dans `D3` : négatif = dos rond, positif = dos creux. Toujours vérifier une nouvelle pose de côté
   (`profils([...], { cote: true })`) : ventre, cuisses et genoux dans le bon sens.
+- Mains qui tiennent le corps (tête, tibia, mollet) : `tient` dans `D3` (ex. `["nuque", "nuque"]`, `[[1, 0.45, "devant"], [2, 0.45, "devant"]]`), la main suit alors ce qu'elle tient ;
+  ne pas placer ces mains à l'œil. Exercice qui alterne droite et gauche : deuxième pose avec `miroir: "nomDeLaPose"`.
 - Voix : `js/tts.js` reconnaît le genre des voix par leur prénom (`FEMININES`, `MASCULINES`) ; « Automatique » suit le coach affiché.
 - Outils de contrôle non publiés : `.claude/coach.js` (planches de poses, muscles, test de la caméra) et `.claude/controle.js` (sauts, membres sous le tapis).
 

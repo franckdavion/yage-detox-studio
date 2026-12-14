@@ -17,6 +17,8 @@ const BUSTE = 52; // du bassin à la base du cou
 //   epaules : hauteur minimale du cou et de la tête quand les épaules portent le corps
 //   leve : remonte le haut du corps (jambes bien tendues)
 //   pointe : orteils retournés (planche)   mur : position d'un mur
+//   tient : ce que tient chaque main [droite, gauche] : "nuque", "tempe" ou [jambe, hauteur sur le tibia, "devant" | "cote"]
+//   miroir : même pose, côtés échangés
 //   vue : angle de caméra (0 de profil, 90 de face)   inverse : le membre 1 est à gauche
 const JAMBES_TAILLEUR = { K1: [171, 13, 34], F1: [176, 6, -9], K2: [171, 13, -34], F2: [183, 6, 8] };
 const ASSIS_CHAISE = { K: [165, 50, 10], F: [167, 8, 10], P: [126, 53, 0] };
@@ -46,7 +48,7 @@ const D3 = {
   dosCreux: { N: [174, 53, 0], H: [190, 66, 0], E: [172, 28, 20], W: [174, 4, 18] },
   dosRond: { N: [176, 46, 0], H: [185, 27, 0], E: [175, 25, 19], W: [174, 4, 18] },
   sphinx: { E: [196, 6, 22], W: [219, 4, 15] },
-  cobra: { W: [204, 4, 19], E: [190, 27, 23] }, pilCygne: { W: [206, 4, 20], E: [196, 22, 25] },
+  cobra: { W: [204, 4, 19], E: [190, 27, 23] },
   jambesMur: { mur: 184, E: [106, 7, 34], W: [126, 5, 47] },
   dosAllonge: { E: [118, 6, 27], W: [142, 5, 32], z: { F: 12 } },
   ventre: { E: [222, 5, 29], W: [232, 4, 8], H: [224, 14, 0] }, pilVentreMains: { H: [226, 13, 0] }, pilVentreBrasCorps: { H: [226, 13, 0], z: { E: 24, W: 19 } },
@@ -73,24 +75,48 @@ const D3 = {
   // Pilates
   pilAssisBras: { E1: [131, 70, 42], W1: [132, 70, 66], E2: [131, 70, -42], W2: [132, 70, -66], vue: 46 },
   pilAssisTorsion: { E1: [112, 70, 32], W1: [95, 70, 50], E2: [150, 70, -32], W2: [167, 70, -50], vrille: 44, vue: 46 },
-  pilDosMainsTete: { E: [84, 14, 31], W: [76, 11, 8] }, pilEnroule: { E: [110, 36, 30], W: [91, 31, 8] },
-  pilCote: { front: [0, 0, 1], zero: true, P: [140, 15, 0], K1: [101, 22, 6], F1: [62, 14, 10], K2: [101, 8, 4], F2: [62, 6, 8],  N: [192, 19, 0], H: [212, 20, 0], E1: [186, 22, 22], W1: [192, 4, 30], E2: [222, 5, 4], W2: [245, 4, 4], vue: 34 },
-  pilCoteAvant: { front: [0, 0, 1], zero: true, P: [140, 15, 0], K1: [112, 25, 29], F1: [87, 27, 59], K2: [101, 8, 4], F2: [62, 6, 8],  N: [192, 19, 0], H: [212, 20, 0], E1: [186, 22, 22], W1: [192, 4, 30], E2: [222, 5, 4], W2: [245, 4, 4], vue: 34 },
-  pilCoteArriere: { front: [0, 0, 1], zero: true, P: [140, 15, 0], K1: [101, 25, -8], F1: [64, 27, -20], K2: [101, 8, 4], F2: [62, 6, 8],  N: [192, 19, 0], H: [212, 20, 0], E1: [186, 22, 22], W1: [192, 4, 30], E2: [222, 5, 4], W2: [245, 4, 4], vue: 34 },
+  pilDosMainsTete: { N: [110, 11, 0], H: [92, 15, 0], E: [98, 18, 48], W: [84, 8, 7], tient: ["nuque", "nuque"] },
+  pilEnroule: { N: [114, 24, 0], H: [101, 38, 0], E: [104, 38, 47], W: [92, 32, 7], tient: ["nuque", "nuque"] },
+  pilRollUpDos: { E: [84, 38, 18], W: [86, 63, 17] },
+  pilTable: { N: [114, 25, 0], H: [104, 41, 0], K: [146, 50, 8], F: [185, 44, 8], E: [128, 36, 34], W: [154, 54, 12], tient: [[1, 0.2, "devant"], [2, 0.2, "devant"]] },
+  pilJambeIsolee: { N: [114, 25, 0], H: [104, 41, 0], K1: [143, 49, 8], F1: [181, 38, 6], K2: [201, 23, -8], F2: [240, 35, -8], E1: [128, 34, 34], E2: [122, 42, -32], W1: [158, 50, 12], W2: [148, 52, 0], tient: [[1, 0.42, "devant"], [1, 0.12, "devant"]] },
+  pilJambeIsoleeG: { miroir: "pilJambeIsolee" },
+  pilCiseaux: { N: [114, 25, 0], H: [104, 41, 0], K1: [152, 51, 8], F1: [143, 92, 7], K2: [201, 23, -8], F2: [240, 34, -8], E: [128, 34, 34], W: [146, 58, 14], tient: [[1, 0.18, "cote"], [1, 0.12, "cote"]] },
+  pilCiseauxG: { miroir: "pilCiseaux" },
+  pilJambesCiel: { N: [114, 25, 0], H: [104, 41, 0], E: [128, 34, 34], W: [150, 52, 18] },
+  pilCygne: { H: [206, 79, 0], W: [206, 4, 20], E: [196, 22, 25] },
+  pilCote: { K1: [101, 22, 6], F1: [62, 14, 10], front: [0, 0, 1], zero: true, P: [140, 15, 0], K2: [101, 8, 4], F2: [62, 6, 8], N: [190, 27, 0], H: [208, 37, 0], E1: [178, 27, 26], W1: [176, 4, 30], E2: [219, 5, 4], W2: [212, 27, 3], tient: [null, "tempe"], vue: 34 },
+  pilCoteAvant: { K1: [112, 25, 29], F1: [87, 27, 59], front: [0, 0, 1], zero: true, P: [140, 15, 0], K2: [101, 8, 4], F2: [62, 6, 8], N: [190, 27, 0], H: [208, 37, 0], E1: [178, 27, 26], W1: [176, 4, 30], E2: [219, 5, 4], W2: [212, 27, 3], tient: [null, "tempe"], vue: 34 },
+  pilCoteArriere: { K1: [101, 26, -8], F1: [62, 27, -17], front: [0, 0, 1], zero: true, P: [140, 15, 0], K2: [101, 8, 4], F2: [62, 6, 8], N: [190, 27, 0], H: [208, 37, 0], E1: [178, 27, 26], W1: [176, 4, 30], E2: [219, 5, 4], W2: [212, 27, 3], tient: [null, "tempe"], vue: 34 },
   pilAssisCote: { front: [0.25, 0, 1], inverse: true, K1: [186, 8, 22], F1: [158, 5.5, 30], K2: [180, 6, 8], F2: [172, 5.5, -22], E1: [172, 40, 10], W1: [181, 15, 18], E2: [130, 36, 0], W2: [122, 4, 2], vue: 8 },
   pilFlexionLaterale: { front: [0, 0, 1], inverse: true, P: [160, 42, 0], zero: true, F1: [230, 8, 6], F2: [230, 8, -6], K1: [195, 25, 5], K2: [195, 25, -5], E2: [123, 32, 0], W2: [120, 4, 0], E1: [121, 92, 2], W1: [104, 112, 2], vue: 8 },
   pilSireneHaut: { front: [0.25, 0, 1], K1: [180, 6, 8], F1: [172, 5.5, -22], K2: [186, 8, 22], F2: [158, 5.5, 30], E1: [146, 92, 4], W1: [150, 117, 4], E2: [172, 36, 0], W2: [180, 5, 2], vue: 8 },
   pilSirene: { front: [0.25, 0, 1], K1: [180, 6, 8], F1: [172, 5.5, -22], K2: [186, 8, 22], F2: [158, 5.5, 30], E1: [168, 90, 4], W1: [192, 96, 6], E2: [182, 26, 2], W2: [195, 4, 4], vue: 8 },
-  pilBoule: { N: [134, 61, 0], H: [146, 78, 0], K: [173, 48, 10], F: [187, 13, 9], E: [156, 36, 23], W: [179, 33, 13] },
+  pilBoule: { N: [134, 61, 0], H: [146, 78, 0], K: [172, 51, 10], F: [189, 18, 9], E: [152, 40, 34], W: [184, 33, 13], tient: [[1, 0.45, "devant"], [2, 0.45, "devant"]] },
+  pilBouleArriere: { P: [155, 27, 0], N: [104, 15, 0], H: [90, 29, 0], K: [123, 52, 10], F: [162, 64, 9], E: [114, 36, 34], W: [140, 62, 13], tient: [[1, 0.45, "devant"], [2, 0.45, "devant"]] },
   pilPlanche: { pointe: 1, P: [149, 38, 0], N: [198, 56, 0], H: [217, 61, 0], K: [110, 25, 9], F: [71, 12, 9], E: [192, 30, 20], W: [200, 4, 18] },
   pilPlancheBas: { pointe: 1, P: [150, 29, 0], N: [200, 39, 0], H: [219, 43, 0], K: [111, 20, 9], F: [71, 12, 9], E: [179, 23, 22], W: [200, 4, 18] }, // mains fixes, coudes vers l'arrière
   dosGenouxPlies: { z: { E: 27, W: 27 } },
-  pilRoulementArriere: { W1: [72, 46, 22], W2: [158, 62, -20], vrille: 24 },
+  pilRoulementArriere: { E1: [82, 58, 32], W1: [60, 59, 46], E2: [139, 61, -18], W2: [164, 63, -18], vrille: 30, vue: 32 },
 };
 
+// Pilates : pieds allongés quand les jambes sont en l'air
+const ALLONGES = /^pil(Cote|JambeIsolee|Ciseaux|JambesCiel|Nage|Boule|AppuiJambes|Brasse|Cygne)/;
+const echange = (p) => { // côtés droit et gauche du profil
+  const o = Object.fromEntries(ARTICULATIONS.map((k) => [k, p[k.length > 1 ? k[0] + (k[1] === "1" ? 2 : 1) : k]]));
+  Object.defineProperty(o, "a", { value: p.a });
+  return o;
+};
 // Construit la pose 3D d'une pose de profil nommée
 export function pose3d(profil, nom) {
   const d = D3[nom] || {}, o = {};
+  if (d.miroir) {
+    const m = pose3d(echange(profil), d.miroir), z = ([x, h, y]) => [x, h, -y], r = { ...m };
+    for (const k of ARTICULATIONS) r[k] = z(m[k.length > 1 ? k[0] + (k[1] === "1" ? 2 : 1) : k]);
+    r.front = z(m.front); r.bassin = z(m.bassin); r.reglage = [...m.reglage]; r.reglage[1] *= -1;
+    if (m.tient) r.tient = [1, 0].map((i) => (Array.isArray(m.tient[i]) ? [3 - m.tient[i][0], ...m.tient[i].slice(1)] : m.tient[i]));
+    return r;
+  }
   for (const k of ARTICULATIONS) {
     const type = k[0], cote = k[1] === "2" ? -1 : 1;
     const ecart = d.zero ? 0 : d.z?.[type] ?? ECART[type];
@@ -118,6 +144,8 @@ export function pose3d(profil, nom) {
   o.front = d.front || [u[1] / l, -u[0] / l, 0];
   o.bassin = d.bassin || o.front;
   o.reglage = [d.courbe ?? profil.a?.[1] ?? 0, d.vrille || 0, d.vue ?? 22, d.pointe || 0]; // courbure du dos, torsion, angle de vue, orteils retournés
+  if (d.tient) o.tient = d.tient;
+  if (ALLONGES.test(nom)) o.allonge = [1];
   return o;
 }
 
@@ -129,26 +157,30 @@ export const copie = (p) => Object.fromEntries(Object.entries(p).map(([k, v]) =>
 // Gestes de passage : quand aller tout droit d'une pose à l'autre ferait traverser le corps ou le tapis.
 // Chaque entrée modifie une copie de la pose de départ (« depart>arrivée »).
 const PASSAGES = {
-  "pilBoule>pilBouleArriere": { P: [154, 10.5, 0], N: [114, 35, 0], H: [99, 45, 0], K1: [167, 46, 10], K2: [167, 46, -10], F1: [190, 30, 9], F2: [190, 30, -9], E1: [140, 36, 23], E2: [140, 36, -23], W1: [170, 38, 14], W2: [170, 38, -14] },
+  "pilBoule>pilBouleArriere": { P: [152, 17, 0], N: [107, 43, 0], H: [106, 63, 0], K1: [146, 57, 10], K2: [146, 57, -10], F1: [183, 39, 9], F2: [183, 39, -9], E1: [122, 50, 34], E2: [122, 50, -34], courbe: -6 }, // la boule roule sans changer de forme
+  // Les bras passent sur les côtés avant de venir derrière la tête
+  "dosGenouxPlies>pilDosMainsTete": { E1: [108, 8, 46], E2: [108, 8, -46], W1: [90, 22, 42], W2: [90, 22, -42] },
   // Les hanches reculent en arc autour des genoux
   "quatrePattes>enfant": { P: [109, 34, 0], N: [160, 41, 0], H: [180, 38, 0], K1: [134, 6, 15], K2: [134, 6, -15], F1: [95, 5.5, 9], F2: [95, 5.5, -9], E1: [183, 17, 19], E2: [183, 17, -19], W1: [190, 4, 17], W2: [190, 4, -17] },
   "quatrePattes>enfantBras": { P: [109, 34, 0], N: [160, 41, 0], H: [180, 38, 0], K1: [134, 6, 15], K2: [134, 6, -15], F1: [95, 5.5, 9], F2: [95, 5.5, -9], E1: [186, 20, 18], E2: [186, 20, -18], W1: [205, 4, 17], W2: [205, 4, -17] },
+  "pilAppuiJambesHaut>pilAppuiJambesBas": { K1: [186, 35, 21], K2: [186, 35, 5], F1: [219, 55, 31], F2: [219, 55, 19] }, // les jambes dessinent un arc de cercle
   "debout>cloche": { P: [150, 84, 0], N: [200, 92, 0], H: [219, 92, 0], E1: [196, 66, 17], E2: [196, 66, -17], W1: [193, 43, 14], W2: [193, 43, -14] },
   "dosAllonge>bebeHeureux": { K1: [156, 47, 15], K2: [156, 47, -15], F1: [192, 33, 13], F2: [192, 33, -13], E1: [124, 22, 27], E2: [124, 22, -27], W1: [142, 38, 22], W2: [142, 38, -22] },
   "quatrePattes>pigeon": { P: [130, 41, 0], K1: [161, 19, 13], F1: [125, 12, 1] },
   "dosAllonge>banane": { E1: [113, 34, 18], E2: [113, 34, -18], W1: [112, 57, 13], W2: [112, 57, -13] },
   "ventre>pilVentreBrasCorps": { E1: [190, 9, 40], E2: [190, 9, -40], W1: [192, 6, 61], W2: [192, 6, -61] },
-  "flexionAvant>pilRollUpDos": { P: [130, 11.5, 0], N: [124, 63, 0], H: [125, 83, 0], E1: [148, 61, 17], E2: [148, 61, -17], W1: [171, 64, 14], W2: [171, 64, -14] },
+  "flexionAvant>pilRollUpDos": { P: [130, 11.5, 0], N: [120, 60, 0], H: [132, 76, 0], E1: [145, 60, 18], E2: [145, 60, -18], W1: [170, 58, 16], W2: [170, 58, -16], courbe: -5 },
 };
 export function passage(a, b, nomA, nomB) {
   const p = PASSAGES[`${nomA}>${nomB}`], inverse = PASSAGES[`${nomB}>${nomA}`];
   if (!p && !inverse) return null;
   const o = copie(p ? a : b);
-  Object.assign(o, p || inverse);
+  const { courbe = 0, ...geste } = p || inverse;
+  Object.assign(o, geste);
   const u = [o.N[0] - o.P[0], o.N[1] - o.P[1]], l = Math.hypot(...u) || 1;
   o.front = [u[1] / l, -u[0] / l, 0];
   if (!D3[p ? nomA : nomB]?.bassin) o.bassin = o.front;
-  o.reglage[0] = 0;
+  o.reglage[0] = courbe;
   return o;
 }
 // Instant t (0 à 1) du trajet, avec son éventuel geste de passage
